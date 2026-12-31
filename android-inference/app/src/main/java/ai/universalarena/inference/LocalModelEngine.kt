@@ -6,6 +6,7 @@ import com.google.ai.edge.litertlm.Conversation
 import com.google.ai.edge.litertlm.ConversationConfig
 import com.google.ai.edge.litertlm.Engine
 import com.google.ai.edge.litertlm.EngineConfig
+import com.google.ai.edge.litertlm.SamplerConfig
 import java.io.File
 import java.util.concurrent.Executors
 import kotlinx.coroutines.asCoroutineDispatcher
@@ -46,7 +47,9 @@ class LocalModelEngine(private val cacheDirectory: File) : AutoCloseable {
                 ConversationConfig(
                     systemInstruction = Contents.of(
                         "You are a helpful assistant. Be accurate and explain uncertainty."
-                    )
+                    ),
+                    samplerConfig = SamplerConfig(topK = 10, topP = 0.95, temperature = 0.2),
+                    maxOutputToken = 1024
                 )
             )
             loadedPath = modelFile.absolutePath
