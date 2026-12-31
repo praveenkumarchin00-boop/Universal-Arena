@@ -2,6 +2,7 @@ package ai.universalarena.inference
 
 import android.app.Activity
 import android.net.Uri
+import android.provider.OpenableColumns
 import android.os.Bundle
 import android.view.Gravity
 import android.view.ViewGroup
@@ -100,12 +101,23 @@ class MainActivity : Activity() {
             loadButton.isEnabled = false
             try {
                 val file = withContext(Dispatchers.IO) {
-                    val destination = File(filesDir, "local-model.litertlm")
+                    val displayName = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+                        ?.use { cursor ->
+                            if (cursor.moveToFirst()) cursor.getString(0) else null
+                        } ?: "model.litertlm"
+                    val safeName = displayName.substringAfterLast('/').substringAfterLast('\\\\')
+                    require(safeName.endsWith(".litertlm", ignoreCase = true)) {
+                        "Selected file is not a .litertlm model. GGUF files need the llama.cpp runtime."
+                    }
+                    val destination = File(filesDir, safeName)
+                    val temporary = File(filesDir, safeName + ".importing")
                     contentResolver.openInputStream(uri).use { input ->
                         requireNotNull(input) { "Could not open selected file." }
-                        destination.outputStream().use { output -> input.copyTo(output) }
+                        temporary.outputStream().use { output -> input.copyTo(output) }
                     }
-                    require(destination.length() > 0L) { "The selected file is empty." }
+                    require(temporary.length() > 0L) { "The selected file is empty." }
+                    if (destination.exists()) destination.delete()
+                    check(temporary.renameTo(destination)) { "Could not finalize imported model file." }
                     destination
                 }
                 selectedModel = file
