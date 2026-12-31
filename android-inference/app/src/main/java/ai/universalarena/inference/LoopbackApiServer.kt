@@ -6,6 +6,7 @@ import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.nio.charset.StandardCharsets
+import java.security.MessageDigest
 import java.util.concurrent.Executors
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
@@ -15,7 +16,7 @@ import org.json.JSONObject
  * MVP OpenAI-style HTTP adapter. It binds only to IPv4 loopback.
  * Chat completions currently support stream=false.
  */
-class LoopbackApiServer(private val engine: LocalModelEngine) : AutoCloseable {
+class LoopbackApiServer(private val engine: LocalModelEngine, private val apiToken: String) : AutoCloseable {
     companion object {
         const val PORT = 8765
         private const val MAX_BODY_BYTES = 256 * 1024
@@ -68,6 +69,18 @@ class LoopbackApiServer(private val engine: LocalModelEngine) : AutoCloseable {
                 }
                 val method = requestLine[0]
                 val path = requestLine[1].substringBefore('?')
+                if (path != "/health") {
+                    val suppliedToken = Regex("(?im)^authorization:\\s*Bearer\\s+([^\\r\\n]+)")
+                        .find(headers)?.groupValues?.get(1)?.trim().orEmpty()
+                    val validToken = MessageDigest.isEqual(
+                        suppliedToken.toByteArray(StandardCharsets.UTF_8),
+                        apiToken.toByteArray(StandardCharsets.UTF_8)
+                    )
+                    if (!validToken) {
+                        respond(output, 401, "Unauthorized", JSONObject().put("error", "Missing or invalid local API token"))
+                        return
+                    }
+                }
                 val contentLength = Regex("(?im)^content-length:\\s*(\\d+)")
                     .find(headers)?.groupValues?.get(1)?.toIntOrNull() ?: 0
                 if (contentLength > MAX_BODY_BYTES) {
