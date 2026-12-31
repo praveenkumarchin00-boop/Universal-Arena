@@ -1,0 +1,24 @@
+{
+  "models": [
+    {
+      "name": "universal-phone",
+      "base_url": "http://127.0.0.1:8765/v1",
+      "model": "local-model",
+      "temperature": 0.2,
+      "max_tokens": 1024,
+      "timeout_seconds": 600
+    }
+  ],
+  "role_models": {
+    "spawn": ["universal-phone"],
+    "attack": ["universal-phone"],
+    "defend": ["universal-phone"],
+    "judge": ["universal-phone"],
+    "final": ["universal-phone"]
+  },
+  "temperature": 0.2,
+  "max_tokens": 1024,
+  "timeout_seconds": 600,
+  "max_prompt_characters": 12000,
+  "delay_between_requests_seconds": 1.0
+}
