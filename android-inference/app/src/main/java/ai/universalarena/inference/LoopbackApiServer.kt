@@ -1,0 +1,185 @@
+package ai.universalarena.inference
+
+import java.io.BufferedInputStream
+import java.io.BufferedOutputStream
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.Socket
+import java.nio.charset.StandardCharsets
+import java.util.concurrent.Executors
+import kotlinx.coroutines.runBlocking
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * MVP OpenAI-style HTTP adapter. It binds only to IPv4 loopback.
+ * Chat completions currently support stream=false.
+ */
+class LoopbackApiServer(private val engine: LocalModelEngine) : AutoCloseable {
+    companion object {
+        const val PORT = 8765
+        private const val MAX_BODY_BYTES = 256 * 1024
+        private const val MAX_HEADER_BYTES = 16 * 1024
+    }
+
+    @Volatile private var running = false
+    private var server: ServerSocket? = null
+    private val clients = Executors.newSingleThreadExecutor()
+
+    @Synchronized
+    fun start(): String {
+        if (running) return "http://127.0.0.1:" + PORT + "/v1"
+        val socket = ServerSocket(PORT, 8, InetAddress.getByName("127.0.0.1"))
+        check(socket.inetAddress.isLoopbackAddress) { "Refusing a non-loopback bind." }
+        server = socket
+        running = true
+        Thread({
+            while (running) {
+                try {
+                    val client = socket.accept()
+                    clients.execute { handle(client) }
+                } catch (_: Exception) {
+                    if (running) stop()
+                }
+            }
+        }, "universal-loopback-api").apply { isDaemon = true }.start()
+        return "http://127.0.0.1:" + PORT + "/v1"
+    }
+
+    @Synchronized
+    fun stop() {
+        running = false
+        try { server?.close() } catch (_: Exception) {}
+        server = null
+    }
+
+    private fun handle(socket: Socket) {
+        socket.use { client ->
+            try {
+                client.soTimeout = 120_000
+                val input = BufferedInputStream(client.getInputStream())
+                val output = BufferedOutputStream(client.getOutputStream())
+                val headerBytes = readHeaders(input) ?: return
+                val headers = String(headerBytes, StandardCharsets.US_ASCII)
+                val requestLine = headers.lineSequence().firstOrNull().orEmpty().split(' ')
+                if (requestLine.size < 2) {
+                    respond(output, 400, "Bad Request", JSONObject().put("error", "Invalid request line"))
+                    return
+                }
+                val method = requestLine[0]
+                val path = requestLine[1].substringBefore('?')
+                val contentLength = Regex("(?im)^content-length:\\s*(\\d+)")
+                    .find(headers)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+                if (contentLength > MAX_BODY_BYTES) {
+                    respond(output, 413, "Payload Too Large", JSONObject().put("error", "Request body exceeds limit"))
+                    return
+                }
+                val body = ByteArray(contentLength)
+                var read = 0
+                while (read < contentLength) {
+                    val count = input.read(body, read, contentLength - read)
+                    if (count < 0) break
+                    read += count
+                }
+                if (read != contentLength) {
+                    respond(output, 400, "Bad Request", JSONObject().put("error", "Incomplete request body"))
+                    return
+                }
+
+                when {
+                    method == "GET" && path == "/health" -> {
+                        respond(output, 200, "OK",
+                            JSONObject().put("status", "ok").put("bind", "127.0.0.1"))
+                    }
+                    method == "GET" && path == "/v1/models" -> {
+                        val name = runBlocking { engine.modelName() }
+                        val data = JSONArray()
+                        if (name != null) {
+                            data.put(JSONObject().put("id", name).put("object", "model").put("owned_by", "local"))
+                        }
+                        respond(output, 200, "OK", JSONObject().put("object", "list").put("data", data))
+                    }
+                    method == "POST" && path == "/v1/chat/completions" -> {
+                        val request = JSONObject(String(body, StandardCharsets.UTF_8))
+                        if (request.optBoolean("stream", false)) {
+                            respond(output, 400, "Bad Request",
+                                JSONObject().put("error", "Streaming SSE is not available in this MVP. Set stream=false."))
+                            return
+                        }
+                        val messages = request.optJSONArray("messages") ?: JSONArray()
+                        val prompt = (0 until messages.length()).mapNotNull { index ->
+                            val item = messages.optJSONObject(index) ?: return@mapNotNull null
+                            val role = item.optString("role", "user")
+                            val text = item.opt("content")
+                            if (text is String) role + ": " + text else null
+                        }.joinToString("\n")
+                        if (prompt.isBlank()) {
+                            respond(output, 400, "Bad Request",
+                                JSONObject().put("error", "messages must contain at least one text message"))
+                            return
+                        }
+                        val model = runBlocking { engine.modelName() }
+                        if (model == null) {
+                            respond(output, 503, "Service Unavailable",
+                                JSONObject().put("error", "No model is loaded in Universal Inference"))
+                            return
+                        }
+                        val answer = runBlocking { engine.generate(prompt) }
+                        val choice = JSONObject()
+                            .put("index", 0)
+                            .put("message", JSONObject().put("role", "assistant").put("content", answer))
+                            .put("finish_reason", "stop")
+                        val response = JSONObject()
+                            .put("id", "chatcmpl-universal-local")
+                            .put("object", "chat.completion")
+                            .put("model", model)
+                            .put("choices", JSONArray().put(choice))
+                        respond(output, 200, "OK", response)
+                    }
+                    else -> respond(output, 404, "Not Found", JSONObject().put("error", "Unknown endpoint"))
+                }
+            } catch (error: Throwable) {
+                try {
+                    val output = BufferedOutputStream(client.getOutputStream())
+                    respond(output, 500, "Internal Server Error",
+                        JSONObject().put("error", error.message ?: "Inference request failed"))
+                } catch (_: Exception) {}
+            }
+        }
+    }
+
+    private fun readHeaders(input: BufferedInputStream): ByteArray? {
+        val bytes = ArrayList<Byte>()
+        var state = 0
+        while (bytes.size < MAX_HEADER_BYTES) {
+            val value = input.read()
+            if (value < 0) return null
+            bytes.add(value.toByte())
+            state = when {
+                state == 0 && value == 13 -> 1
+                state == 1 && value == 10 -> 2
+                state == 2 && value == 13 -> 3
+                state == 3 && value == 10 -> return bytes.toByteArray()
+                value == 13 -> 1
+                else -> 0
+            }
+        }
+        throw IllegalArgumentException("HTTP headers exceed size limit")
+    }
+
+    private fun respond(output: BufferedOutputStream, status: Int, reason: String, json: JSONObject) {
+        val bytes = json.toString().toByteArray(StandardCharsets.UTF_8)
+        val header = "HTTP/1.1 " + status + " " + reason +
+            "\r\nContent-Type: application/json; charset=utf-8" +
+            "\r\nContent-Length: " + bytes.size +
+            "\r\nConnection: close\r\nCache-Control: no-store\r\n\r\n"
+        output.write(header.toByteArray(StandardCharsets.US_ASCII))
+        output.write(bytes)
+        output.flush()
+    }
+
+    override fun close() {
+        stop()
+        clients.shutdownNow()
+    }
+}
