@@ -1,0 +1,32 @@
+{
+  "models": [
+    {
+      "name": "qwen-local",
+      "base_url": "http://127.0.0.1:8080/v1",
+      "model": "qwen-local",
+      "temperature": 0.2,
+      "max_tokens": 2048,
+      "timeout_seconds": 300
+    },
+    {
+      "name": "coder-local",
+      "base_url": "http://127.0.0.1:8081/v1",
+      "model": "coder-local",
+      "temperature": 0.2,
+      "max_tokens": 2048,
+      "timeout_seconds": 300
+    }
+  ],
+  "role_models": {
+    "spawn": ["qwen-local", "coder-local"],
+    "attack": ["qwen-local", "coder-local"],
+    "defend": ["qwen-local", "coder-local"],
+    "judge": ["qwen-local"],
+    "final": ["qwen-local"]
+  },
+  "temperature": 0.2,
+  "max_tokens": 2048,
+  "timeout_seconds": 300,
+  "max_prompt_characters": 60000,
+  "delay_between_requests_seconds": 0.5
+}
