@@ -324,7 +324,11 @@ def run_tournament(config_path, run_dir, max_jobs=0):
 def list_server_models(model, config):
     """Read the model catalogue from a local OpenAI-compatible server."""
     endpoint = model["base_url"].rstrip("/") + "/models"
-    request = urllib.request.Request(endpoint, headers={"Accept": "application/json"}, method="GET")
+    headers = {"Accept": "application/json"}
+    api_key = model.get("api_key")
+    if api_key:
+        headers["Authorization"] = "Bearer " + api_key
+    request = urllib.request.Request(endpoint, headers=headers, method="GET")
     timeout = int(model.get("timeout_seconds", config.get("timeout_seconds", 15)))
     try:
         opener = urllib.request.build_opener(_NoRedirect)
