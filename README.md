@@ -1,20 +1,16 @@
 # Universal-Arena
 
-When Claude keeps giving you bad answers, make 100 versions of it fight to the death. One Claude
-Code skill. Free, MIT, no signup, no API key, nothing to connect.
+When an answer needs a serious challenge, make multiple strategy-driven competitors fight for the
+strongest solution. Every competitor receives the same task and a different strategy card. They
+attack each other's solutions, defend and revise their own, and an independent judge scores each
+match against a written rubric. The loser is eliminated until one champion remains.
 
-You use it when you are not happy with what Claude gave you. Instead of asking again and again,
-`/arena` spins up 100 sub-agents and gives every one of them the exact same task, word for word.
-Each one gets a different strategy card: a way of reasoning, a workflow and a strategy, so each one
-attacks the task differently. Then they pair off. Each attacks the other's solution, each defends
-and revises its own, and a judge scores the match on a written rubric. The loser is out. 100
-becomes 50, then 25, 13, 7, 4, 2, 1.
+The original Arena was built for Claude Code. This fork preserves its tournament mechanics and adds
+a local-model execution backend so the same tournament can be run against local OpenAI-compatible
+model servers.
 
-What comes back is the one solution that survived, the attacks it beat on the way, and how many
-rounds it took.
-
-**It never touches your files.** Every sub-agent writes inside `.arena/`. The winning answer comes
-back to you, and using it is your call.
+**It never edits your project files.** Each run writes its prompts, solutions and results inside
+`.arena/`. Applying the winning solution remains the user's decision.
 
 ## Universal local model mode
 
