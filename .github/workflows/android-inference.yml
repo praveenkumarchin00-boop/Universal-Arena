@@ -6,6 +6,9 @@ on:
   pull_request:
     paths: ["android-inference/**", ".github/workflows/android-inference.yml"]
   workflow_dispatch:
+concurrency:
+  group: android-inference-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
