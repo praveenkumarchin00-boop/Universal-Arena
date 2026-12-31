@@ -22,9 +22,21 @@ This fork adds a model-independent execution backend while preserving the origin
 - Prompts, source files, outputs and scores stay in the local Arena run folder.
 - The original Claude Code instructions remain available as an optional upstream-compatible path.
 
-See [UNIVERSAL.md](UNIVERSAL.md) for Android/Termux setup and privacy details. If you use Google AI Edge Gallery, read [EDGE_GALLERY.md](EDGE_GALLERY.md): the stock app's MCP client is not an inference API, so a trusted local API-enabled build/bridge is required before Arena can call it. Use the connection-only check before the first run. Start with 4 competitors on an 8 GB phone.
+See [UNIVERSAL.md](UNIVERSAL.md) for Android/Termux setup and privacy details.
 
-Quick smoke test:
+## Standalone Android inference app
+
+We are building a separate Android inference app so Universal-Arena does not depend on Google AI
+Edge Gallery. The first runtime target is LiteRT-LM; other runtimes such as llama.cpp can be added
+behind the same adapter interface. Edge Gallery remains optional and your existing installation
+does not need to be changed.
+
+See [android-inference/README.md](android-inference/README.md) for the architecture, runtime plan,
+privacy requirements and implementation status. The Android app and local API are not built yet;
+do not configure Arena against a placeholder endpoint. Start with one resident model and a small
+2-competitor smoke test once the app is implemented and verified.
+
+Quick smoke test (after a compatible local OpenAI-style server is running):
 
 ```sh
 python skills/arena/bracket.py init --agents 4 --seed 7 --task "Explain photosynthesis simply." --dir .arena/local-test
@@ -35,7 +47,9 @@ Copy `config.example.json` to `config.json` and change the model names and local
 
 ## Install
 
-**Universal local mode:** clone this repository in Termux and follow [UNIVERSAL.md](UNIVERSAL.md). Google AI Edge Gallery users must also follow [EDGE_GALLERY.md](EDGE_GALLERY.md).
+**Universal local mode:** clone this repository in Termux and follow [UNIVERSAL.md](UNIVERSAL.md).
+The Android inference app is a separate workstream; follow
+[android-inference/README.md](android-inference/README.md) for its status.
 
 **Original Claude Code mode (optional):** Paste this into Claude:
 
