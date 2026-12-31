@@ -105,7 +105,7 @@ class MainActivity : Activity() {
                         ?.use { cursor ->
                             if (cursor.moveToFirst()) cursor.getString(0) else null
                         } ?: "model.litertlm"
-                    val safeName = displayName.substringAfterLast('/').substringAfterLast('\\\\')
+                    val safeName = displayName.substringAfterLast('/')
                     require(safeName.endsWith(".litertlm", ignoreCase = true)) {
                         "Selected file is not a .litertlm model. GGUF files need the llama.cpp runtime."
                     }
