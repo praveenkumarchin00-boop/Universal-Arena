@@ -1,83 +1,74 @@
-# Universal Inference Engine (Android)
+# Universal Inference — Android MVP
 
-## Decision
+This is the first standalone Android inference app. It does not depend on Google AI Edge Gallery.
 
-Universal-Arena will use a standalone Android inference application. Google AI Edge Gallery is optional and is not a runtime dependency.
+## Implemented in source
 
-The app will call inference runtimes directly through adapters. It will not attempt to invent a neural-network runtime from scratch.
+- Native Android app (min SDK 24).
+- LiteRT-LM Kotlin runtime pinned to 0.21.0.
+- Android system file picker to import a compatible .litertlm file into app-private storage.
+- File extension validation; GGUF files are rejected rather than silently renamed.
+- One resident model at a time, using the CPU backend.
+- Background model initialization and streamed token output in the local chat UI.
+- Optional OpenAI-style loopback API:
+  - GET /health
+  - GET /v1/models
+  - POST /v1/chat/completions with stream=false
+- API binds explicitly to 127.0.0.1:8765, never 0.0.0.0.
+- No telemetry, cloud inference, sign-in, or remote fallback.
 
-## First runtime
+## Build
 
-**LiteRT-LM Kotlin API** is the first implementation target because it provides a supported Android/JVM Kotlin API and a Gradle/Maven package:
+The GitHub Actions workflow assembles the debug APK with JDK 17 and Gradle 8.13:
 
-`com.google.ai.edge.litertlm:litertlm-android`
+```sh
+gradle :app:assembleDebug
+```
 
-The runtime accepts a local `.litertlm` model file and exposes an Engine/Conversation API with streamed generation. Backend selection (CPU/GPU/NPU) must be capability-checked on the actual device; do not assume every backend is available on every phone.
+Run from this directory. The APK is a downloadable CI artifact only after a successful workflow run.
 
-Official references:
-- https://developers.google.com/edge/litert-lm/android
-- https://github.com/google-ai-edge/LiteRT-LM
+## Use
 
-## Runtime roadmap
+1. Install the debug APK on an Android API 24+ device.
+2. Obtain a compatible .litertlm model file from a trusted source. The model is not bundled in the APK.
+3. Tap Import .litertlm model and select the model file.
+4. Tap Load model (CPU). The first load can take several seconds and requires enough free RAM.
+5. Test a short prompt in local chat.
+6. Tap Start localhost API only when a local client needs access.
+7. Use base URL http://127.0.0.1:8765/v1.
 
-1. **LiteRT-LM adapter** — initial Android text-generation backend for compatible `.litertlm` models.
-2. **llama.cpp adapter** — later backend for compatible GGUF models, subject to Android packaging and device testing.
-3. **Other runtimes** — add through the same adapter contract without changing the Arena tournament engine.
+Connection checks:
 
-A runtime is not a model. Model formats and runtime compatibility must be checked before download/import. The app must never claim that a GGUF file can be loaded by LiteRT-LM or that a `.litertlm` file can be loaded by llama.cpp.
+```sh
+curl http://127.0.0.1:8765/health
+curl http://127.0.0.1:8765/v1/models
+```
 
-## MVP requirements
+Chat completion:
 
-- Android-first app, independent of Google AI Edge Gallery.
-- Import a model from user-selected storage; later add optional model catalogue/download.
-- One resident model at a time by default on the target 8 GB phone.
-- Explicit load/unload state and memory-aware refusal of unsafe concurrent loads.
-- Streaming text generation and multi-turn conversation.
-- Local OpenAI-compatible API:
-  - `GET /health`
-  - `GET /v1/models`
-  - `POST /v1/chat/completions`
-- Bind only to `127.0.0.1`; never bind to `0.0.0.0` by default.
-- No telemetry, cloud inference, account login, or upload of prompts/files.
-- The server is off by default and starts only after an explicit user action.
-- Keep the app usable without the server; direct in-app chat should work locally.
-- Release model/runtime resources on unload and app shutdown.
+```sh
+curl http://127.0.0.1:8765/v1/chat/completions \
+  -H 'Content-Type: application/json' \
+  -d '{"model":"local-model","messages":[{"role":"user","content":"Say hello"}],"stream":false}'
+```
 
-## Security requirements
+## Current limitations — not production-ready yet
 
-- Loopback-only listener; verify the actual bound address.
-- Reject non-loopback bind configuration in the MVP.
-- No remote inference fallback.
-- No automatic forwarding of prompts, files, conversation history, or model outputs.
-- Do not fetch arbitrary URLs from model output.
-- Keep downloaded model files in app-managed storage; use Android's Storage Access Framework for import.
-- Show the exact local API address and server state in the UI.
-- Add request-size, context-size, and generation limits.
-- Do not log prompt or response bodies by default.
+- LiteRT-LM .litertlm format only. GGUF is not supported; llama.cpp requires a separate adapter.
+- API supports non-streaming chat completions only. SSE streaming, cancellation, multiple independent conversations, authentication and persistent foreground service are not implemented.
+- The API is available only while the app process is alive and the server toggle is enabled. Android may stop it when the app is killed or background-restricted.
+- CPU is the initial backend. GPU must be separately tested on the actual phone and may require compatible OpenCL support.
+- Model import copies the complete file into app-private storage; make sure the phone has sufficient free space.
+- This MVP is a single-user localhost tool, not a network server. Do not change the bind address to 0.0.0.0.
+- No model is bundled or automatically downloaded.
 
-## Integration with Universal-Arena
+## Validation gates
 
-Universal-Arena remains a separate orchestration/client layer. It connects to the app's loopback API using the existing OpenAI-compatible local runner. Arena's bracket, strategy cards, attacks, defences, revisions, independent judging, rubric and elimination mechanics remain unchanged.
+1. CI must successfully resolve the pinned LiteRT-LM artifact and assemble the APK.
+2. Install and test import, model load, generation and unload on the target iQOO device.
+3. Test the API using localhost health, model-list and chat requests.
+4. Harden lifecycle, HTTP parsing, streaming and cancellation before long-running use.
+5. Connect Universal-Arena only after device-side API tests pass.
+6. Add a llama.cpp/GGUF adapter as a separate backend, not by renaming model files.
 
-First integration test:
-1. Load one small compatible model.
-2. Start the local server.
-3. Verify `/health` and `/v1/models`.
-4. Send one short chat-completions request.
-5. Run a 2-competitor Arena smoke test, then 4 competitors if memory and latency are acceptable.
-
-## Device constraints
-
-The initial target is an Android phone with 8 GB RAM. The app must start with one model resident, conservative context/generation limits, sequential Arena calls, and explicit unload between model changes. Do not promise frontier-model quality or simultaneous multi-model residency on this hardware.
-
-## Build and validation gates
-
-- Pin a tested LiteRT-LM release instead of using a floating `latest.release` in reproducible builds.
-- Verify Android min SDK, Kotlin metadata/compiler compatibility, ABI support, and native library packaging against the selected release.
-- Add Android CI that assembles a debug APK.
-- Run unit tests for adapter lifecycle, model listing, API validation, loopback binding, request limits, and error handling.
-- Test on the actual target phone before publishing an installable APK.
-
-## Current status
-
-This file records the approved architecture and implementation requirements. It is not a claim that an Android app, inference server, or APK has already been built.
+A committed source tree is not proof that the app has compiled or run on a phone. Check the workflow status and perform device validation before treating this MVP as ready.
