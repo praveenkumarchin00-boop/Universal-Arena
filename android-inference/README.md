@@ -14,7 +14,7 @@ This is the first standalone Android inference app. It does not depend on Google
   - GET /health
   - GET /v1/models
   - POST /v1/chat/completions with stream=false
-- API binds explicitly to 127.0.0.1:8765, never 0.0.0.0.
+- API binds explicitly to 127.0.0.1:8765, never 0.0.0.0. All /v1 endpoints require a random 256-bit bearer token generated and stored locally by the app.
 - No telemetry, cloud inference, sign-in, or remote fallback.
 
 ## Build
@@ -35,7 +35,8 @@ Run from this directory. The APK is a downloadable CI artifact only after a succ
 4. Tap Load model (CPU). The first load can take several seconds and requires enough free RAM.
 5. Test a short prompt in local chat.
 6. Tap Start localhost API only when a local client needs access.
-7. Use base URL http://127.0.0.1:8765/v1.
+7. Tap Copy API token and paste it into the api_key field in config.universal-inference.example.json (then save as config.json). Keep this token private.
+8. Use base URL http://127.0.0.1:8765/v1. The /health endpoint is unauthenticated; /v1/models and /v1/chat/completions require the bearer token.
 
 Connection checks:
 
