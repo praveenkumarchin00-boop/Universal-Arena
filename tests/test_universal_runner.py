@@ -94,6 +94,14 @@ class LocalServerIntegrationTests(unittest.TestCase):
         received = []
 
         class Handler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                body = json.dumps({"data": [{"id": "test-model", "object": "model"}]}).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
             def do_POST(self):
                 size = int(self.headers.get("Content-Length", "0"))
                 request = json.loads(self.rfile.read(size).decode("utf-8"))
@@ -136,6 +144,7 @@ class LocalServerIntegrationTests(unittest.TestCase):
                 }
                 with open(config_path, "w", encoding="utf-8") as fh:
                     json.dump(config, fh)
+                self.assertEqual(U.check_connections(config_path), 0)
                 result = U.run_tournament(config_path, run_dir)
                 self.assertEqual(result["champion"], "a001")
                 with open(result["solution"], encoding="utf-8") as fh:
