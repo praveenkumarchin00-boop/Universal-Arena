@@ -1,6 +1,5 @@
 package ai.universalarena.inference
 
-import android.app.Activity
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.os.Bundle
@@ -11,6 +10,7 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
 import java.io.File
@@ -18,7 +18,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-class MainActivity : Activity() {
+class MainActivity : ComponentActivity() {
     private lateinit var engine: LocalModelEngine
     private var apiServer: LoopbackApiServer? = null
     private var selectedModel: File? = null
