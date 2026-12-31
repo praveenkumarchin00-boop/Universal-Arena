@@ -34,11 +34,12 @@ Do not expose your local inference server to the public internet. Keep its bind 
 3. Start one local inference server that exposes an OpenAI-compatible endpoint, such as
    `http://127.0.0.1:8080/v1`.
 4. Copy `config.example.json` to `config.json` and change the model IDs and local endpoint ports.
-5. If only one model server can fit in memory, configure one model and let every competitor use
-   a different strategy card. If your serving layer can safely switch models or you have multiple
-   local endpoints, list them in `models` and assign them to roles in `role_models`.
-6. Start with 4 or 8 competitors. The original `--quick` preset is 16 competitors and is much
-   heavier than a small smoke test.
+5. Keep one model loaded on an 8 GB phone for the first test. The default config does this. If a
+   model-serving layer can safely switch model IDs without keeping all weights resident, add those
+   model IDs as entries and assign them to roles in `role_models`. Separate running servers may
+   keep multiple model weights in RAM, so do not start several servers unless memory allows it.
+6. Start with 4 competitors. The original `--quick` preset is 16 competitors and is much heavier
+   than a small smoke test.
 
 Example:
 
