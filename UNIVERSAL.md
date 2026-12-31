@@ -31,15 +31,13 @@ Do not expose your local inference server to the public internet. Keep its bind 
 
 1. Install Python in Termux: `pkg update && pkg install python`.
 2. Put this repository on the phone (for example, clone it with Git in Termux).
-3. Start one local inference server that exposes an OpenAI-compatible endpoint, such as
-   `http://127.0.0.1:8080/v1`.
-4. Copy `config.example.json` to `config.json` and change the model IDs and local endpoint ports.
+3. **Google AI Edge Gallery users: read [EDGE_GALLERY.md](EDGE_GALLERY.md) first.** The stock Gallery app's MCP client feature is not an OpenAI-compatible inference server. You need a trusted local API-enabled build/bridge before this runner can call its loaded model. Do not assume the stock app exposes `/v1/chat/completions`.
+4. Once a local OpenAI-compatible server is actually running, copy the matching example config to `config.json`, set the exact model ID returned by `GET /v1/models`, and keep the endpoint on `127.0.0.1`.
 5. Keep one model loaded on an 8 GB phone for the first test. The default config does this. If a
    model-serving layer can safely switch model IDs without keeping all weights resident, add those
    model IDs as entries and assign them to roles in `role_models`. Separate running servers may
    keep multiple model weights in RAM, so do not start several servers unless memory allows it.
-6. Start with 4 competitors. The original `--quick` preset is 16 competitors and is much heavier
-   than a small smoke test.
+6. Run the connection-only check first: `python skills/arena/universal_runner.py --config config.json --check-connection`. It probes `/v1/models` only and sends no prompt or private files. Then start with 4 competitors. The original `--quick` preset is 16 competitors and is much heavier than a small smoke test.
 
 Example:
 
@@ -64,6 +62,10 @@ A phone with 8 GB RAM should begin with 4 competitors and short tasks. Large jud
 exceed a small model's context window. The runner stops with an explicit error rather than silently
 truncating source material. Increase `max_prompt_characters` only when the selected model really
 supports the required context length.
+
+## Google AI Edge Gallery
+
+See [EDGE_GALLERY.md](EDGE_GALLERY.md) for the exact stock-app limitation, the local API requirements, a dedicated config template, and safe setup checks. The runner is compatible with a Gallery-derived local API server; compatibility is not proof that the official Gallery release exposes that server.
 
 ## Model configuration
 
