@@ -321,13 +321,62 @@ def run_tournament(config_path, run_dir, max_jobs=0):
         raise RunnerError("unknown bracket phase: %s" % phase)
 
 
+def list_server_models(model, config):
+    """Read the model catalogue from a local OpenAI-compatible server."""
+    endpoint = model["base_url"].rstrip("/") + "/models"
+    request = urllib.request.Request(endpoint, headers={"Accept": "application/json"}, method="GET")
+    timeout = int(model.get("timeout_seconds", config.get("timeout_seconds", 15)))
+    try:
+        opener = urllib.request.build_opener(_NoRedirect)
+        with opener.open(request, timeout=timeout) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", errors="replace")[:1000]
+        raise RunnerError("model catalogue returned HTTP %s from %s: %s" % (exc.code, endpoint, detail))
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError) as exc:
+        raise RunnerError("cannot read local model catalogue at %s: %s" % (endpoint, exc))
+    entries = payload.get("data", []) if isinstance(payload, dict) else []
+    if not isinstance(entries, list):
+        raise RunnerError("model catalogue response has an unexpected format")
+    return [entry.get("id") for entry in entries if isinstance(entry, dict) and isinstance(entry.get("id"), str)]
+
+
+def check_connections(config_path):
+    """Validate configured local endpoints without sending prompts or private files."""
+    config = load_config(config_path)
+    failed = False
+    for model in config["models"]:
+        try:
+            available = list_server_models(model, config)
+            expected = model["model"]
+            if available and expected not in available:
+                print("MISMATCH %s: configured '%s'; server lists: %s" % (
+                    model["name"], expected, ", ".join(available)))
+                failed = True
+            elif available:
+                print("OK %s: endpoint reachable; model '%s' is listed" % (model["name"], expected))
+            else:
+                print("WARN %s: endpoint reachable but returned no model IDs" % model["name"])
+                failed = True
+        except RunnerError as exc:
+            print("FAIL %s: %s" % (model["name"], exc))
+            failed = True
+    return 2 if failed else 0
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Run the original Arena tournament using local model servers.")
     parser.add_argument("--config", required=True, help="path to local model config JSON")
-    parser.add_argument("--dir", required=True, help="Arena run folder created by bracket.py init")
+    parser.add_argument("--dir", help="Arena run folder created by bracket.py init")
     parser.add_argument("--max-jobs", type=int, default=0, help="pause after this many model calls; 0 runs to completion")
+    parser.add_argument("--check-connection", action="store_true",
+                        help="probe each configured local /v1/models endpoint; sends no prompts or files")
     args = parser.parse_args(argv)
     try:
+        if args.check_connection:
+            return check_connections(args.config)
+        if not args.dir:
+            parser.error("--dir is required unless --check-connection is used")
         result = run_tournament(args.config, args.dir, args.max_jobs)
     except (RunnerError, bracket.ArenaError, OSError, ValueError) as exc:
         print("ERROR: %s" % exc, file=sys.stderr)
