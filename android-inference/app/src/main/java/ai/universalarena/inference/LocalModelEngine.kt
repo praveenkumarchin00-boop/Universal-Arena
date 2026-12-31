@@ -59,7 +59,7 @@ class LocalModelEngine(private val cacheDirectory: File) : AutoCloseable {
     }
 
     suspend fun modelName(): String? = withContext(dispatcher) {
-        loadedPath?.let { File(it).nameWithoutExtension }
+        loadedPath?.let { path -> File(path).nameWithoutExtension.let { name -> name.substringAfter("-", name) } }
     }
 
     suspend fun generate(prompt: String, onChunk: (String) -> Unit = {}): String =
