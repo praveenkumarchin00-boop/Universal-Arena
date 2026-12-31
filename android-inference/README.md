@@ -30,7 +30,7 @@ Run from this directory. The APK is a downloadable CI artifact only after a succ
 ## Use
 
 1. Install the debug APK on an Android API 24+ device.
-2. Obtain a compatible .litertlm model file from a trusted source. The model is not bundled in the APK.
+2. Obtain a compatible .litertlm model file from a trusted source. A starter smoke-test option is [Qwen3-0.6B.litertlm](https://huggingface.co/litert-community/Qwen3-0.6B/blob/main/Qwen3-0.6B.litertlm), approximately 614 MB. The model is not bundled in the APK.
 3. Tap Import .litertlm model and select the model file.
 4. Tap Load model (CPU). The first load can take several seconds and requires enough free RAM.
 5. Test a short prompt in local chat.
@@ -54,8 +54,8 @@ curl http://127.0.0.1:8765/v1/chat/completions \
 
 ## Current limitations — not production-ready yet
 
-- LiteRT-LM .litertlm format only. GGUF is not supported; llama.cpp requires a separate adapter.
-- API supports non-streaming chat completions only. SSE streaming, cancellation, multiple independent conversations, authentication and persistent foreground service are not implemented.
+- LiteRT-LM .litertlm format only. GGUF is not supported; llama.cpp requires a separate adapter. The Qwen3-0.6B file is a small smoke-test model, not frontier-level intelligence.
+- API supports non-streaming chat completions only. SSE streaming, cancellation, authentication and persistent foreground service are not implemented. Each API request uses a fresh conversation so Arena competitors do not inherit one another's chat history.
 - The API is available only while the app process is alive and the server toggle is enabled. Android may stop it when the app is killed or background-restricted.
 - CPU is the initial backend. GPU must be separately tested on the actual phone and may require compatible OpenCL support.
 - Model import copies the complete file into app-private storage; make sure the phone has sufficient free space.
