@@ -1,0 +1,24 @@
+{
+  "models": [
+    {
+      "name": "edge-gallery-local",
+      "base_url": "http://127.0.0.1:8080/v1",
+      "model": "replace-with-model-id-from-v1-models",
+      "temperature": 0.2,
+      "max_tokens": 1024,
+      "timeout_seconds": 300
+    }
+  ],
+  "role_models": {
+    "spawn": ["edge-gallery-local"],
+    "attack": ["edge-gallery-local"],
+    "defend": ["edge-gallery-local"],
+    "judge": ["edge-gallery-local"],
+    "final": ["edge-gallery-local"]
+  },
+  "temperature": 0.2,
+  "max_tokens": 1024,
+  "timeout_seconds": 300,
+  "max_prompt_characters": 24000,
+  "delay_between_requests_seconds": 1.0
+}
