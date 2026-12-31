@@ -4,6 +4,7 @@
       "name": "universal-phone",
       "base_url": "http://127.0.0.1:8765/v1",
       "model": "Qwen3-0.6B",
+      "api_key": "PASTE_TOKEN_FROM_UNIVERSAL_INFERENCE_APP",
       "temperature": 0.2,
       "max_tokens": 1024,
       "timeout_seconds": 600
