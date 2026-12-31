@@ -128,14 +128,13 @@ class MainActivity : ComponentActivity() {
                             "Not enough free storage to import this model safely. Free up space and retry."
                         }
                     }
-                    val destination = File(filesDir, safeName)
-                    val temporary = File(filesDir, safeName + ".importing")
+                    val destination = File(filesDir, System.currentTimeMillis().toString() + "-" + safeName)
+                    val temporary = File(filesDir, destination.name + ".importing")
                     contentResolver.openInputStream(uri).use { input ->
                         requireNotNull(input) { "Could not open selected file." }
                         temporary.outputStream().use { output -> input.copyTo(output) }
                     }
                     require(temporary.length() > 0L) { "The selected file is empty." }
-                    if (destination.exists()) destination.delete()
                     check(temporary.renameTo(destination)) { "Could not finalize imported model file." }
                     destination
                 }
