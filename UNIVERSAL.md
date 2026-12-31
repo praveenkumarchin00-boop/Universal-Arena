@@ -33,7 +33,7 @@ Do not expose your local inference server to the public internet. Keep its bind 
 2. Put this repository on the phone (for example, clone it with Git in Termux).
 3. Build and install the standalone app described in [android-inference/README.md](android-inference/README.md). It uses LiteRT-LM directly and does not require Google AI Edge Gallery.
 4. Import a compatible `.litertlm` model, load it, and explicitly start its localhost API. The API base URL is `http://127.0.0.1:8765/v1`.
-5. Copy `config.universal-inference.example.json` to `config.json`. Confirm the model ID with `GET /v1/models` and replace the example `model` value if necessary.
+5. Tap Copy API token in the Android app. Copy `config.universal-inference.example.json` to `config.json`, paste the token into `api_key`, and set the model ID to the exact value returned by authenticated `GET /v1/models`.
 6. Run the connection-only check first: `python skills/arena/universal_runner.py --config config.json --check-connection`. It probes `/v1/models` only and sends no prompt or private files. Start with 2 competitors, then 4 if latency and memory are acceptable.
 7. Keep one model loaded on an 8 GB phone. The current Android MVP supports one LiteRT-LM model at a time and uses a conservative output limit. Its API currently supports `stream=false` only. Do not run multiple resident models or large Arena brackets on the phone.
 
@@ -41,7 +41,7 @@ Example:
 
 ```sh
 cd Universal-Arena
-python skills/arena/bracket.py init --agents 4 --seed 7 --task-file task.md --dir .arena/local-test
+python skills/arena/bracket.py init --agents 2 --seed 7 --task-file task.md --dir .arena/local-test
 python skills/arena/universal_runner.py --config config.json --dir .arena/local-test
 ```
 
