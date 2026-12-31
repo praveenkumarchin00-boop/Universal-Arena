@@ -1,4 +1,4 @@
-# Universal Inference — Android MVP
+# Universal Inference - Android MVP
 
 This is the first standalone Android inference app. It does not depend on Google AI Edge Gallery.
 
@@ -53,10 +53,10 @@ curl http://127.0.0.1:8765/v1/chat/completions \
   -d '{"model":"local-model","messages":[{"role":"user","content":"Say hello"}],"stream":false}'
 ```
 
-## Current limitations — not production-ready yet
+## Current limitations - not production-ready yet
 
 - LiteRT-LM .litertlm format only. GGUF is not supported; llama.cpp requires a separate adapter. The Qwen3-0.6B file is a small smoke-test model, not frontier-level intelligence.
-- API supports non-streaming chat completions only. SSE streaming, cancellation, authentication and persistent foreground service are not implemented. Each API request uses a fresh conversation so Arena competitors do not inherit one another's chat history.
+- API supports non-streaming chat completions only. SSE streaming, cancellation and persistent foreground service are not implemented. Each API request uses a fresh conversation so Arena competitors do not inherit one another's chat history.
 - The API is available only while the app process is alive and the server toggle is enabled. Android may stop it when the app is killed or background-restricted.
 - CPU is the initial backend. GPU must be separately tested on the actual phone and may require compatible OpenCL support.
 - Model import copies the complete file into app-private storage; make sure the phone has sufficient free space.
