@@ -27,6 +27,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var transcript: TextView
     private lateinit var prompt: EditText
     private lateinit var loadButton: Button
+    private lateinit var unloadButton: Button
     private lateinit var sendButton: Button
     private lateinit var apiButton: Button
 
@@ -63,6 +64,11 @@ class MainActivity : ComponentActivity() {
             isEnabled = false
             setOnClickListener { loadSelectedModel() }
         }
+        unloadButton = Button(this).apply {
+            text = "Unload model"
+            isEnabled = false
+            setOnClickListener { unloadModel() }
+        }
         transcript = TextView(this).apply {
             textSize = 15f
             setTextIsSelectable(true)
@@ -87,6 +93,7 @@ class MainActivity : ComponentActivity() {
         root.addView(status)
         root.addView(importButton)
         root.addView(loadButton)
+        root.addView(unloadButton)
         root.addView(scroll, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
         ))
@@ -150,9 +157,25 @@ class MainActivity : ComponentActivity() {
                 engine.load(file)
                 status.text = "Model ready: " + file.nameWithoutExtension + ". Runs locally on this device."
                 sendButton.isEnabled = true
+                unloadButton.isEnabled = true
             } catch (error: Throwable) {
                 status.text = "Model load failed: " + (error.message ?: "unknown error")
                 loadButton.isEnabled = true
+            }
+        }
+    }
+
+    private fun unloadModel() {
+        sendButton.isEnabled = false
+        unloadButton.isEnabled = false
+        status.text = "Unloading model and releasing memory..."
+        lifecycleScope.launch {
+            try {
+                engine.unload()
+                status.text = "Model unloaded. Model memory has been released."
+            } catch (error: Throwable) {
+                status.text = "Unload failed: " + (error.message ?: "unknown error")
+                unloadButton.isEnabled = true
             }
         }
     }
