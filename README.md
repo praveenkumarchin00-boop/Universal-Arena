@@ -1,4 +1,4 @@
-# The Arena skill
+# Universal-Arena
 
 When Claude keeps giving you bad answers, make 100 versions of it fight to the death. One Claude
 Code skill. Free, MIT, no signup, no API key, nothing to connect.
@@ -15,6 +15,27 @@ rounds it took.
 
 **It never touches your files.** Every sub-agent writes inside `.arena/`. The winning answer comes
 back to you, and using it is your call.
+
+## Universal local model mode
+
+This fork adds a model-independent execution backend while preserving the original Arena tournament engine and prompt templates.
+
+- Local OpenAI-compatible model endpoints only. Public cloud endpoints are rejected.
+- Multiple configured local models can compete through round-robin assignment.
+- Sequential model calls reduce memory pressure on Android.
+- Prompts, source files, outputs and scores stay in the local Arena run folder.
+- The original Claude Code instructions remain available as an optional upstream-compatible path.
+
+See [UNIVERSAL.md](UNIVERSAL.md) for Android/Termux setup and privacy details. Start with 4 competitors on an 8 GB phone.
+
+Quick smoke test:
+
+```sh
+python skills/arena/bracket.py init --agents 4 --seed 7 --task "Explain photosynthesis simply." --dir .arena/local-test
+python skills/arena/universal_runner.py --config config.json --dir .arena/local-test
+```
+
+Copy `config.example.json` to `config.json` and change the model names and local server endpoints first.
 
 ## Install
 
