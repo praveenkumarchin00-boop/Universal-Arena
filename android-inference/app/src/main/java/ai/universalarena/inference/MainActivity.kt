@@ -1,6 +1,9 @@
 package ai.universalarena.inference
 
 import android.net.Uri
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.provider.OpenableColumns
 import android.os.Bundle
 import android.os.StatFs
@@ -15,6 +18,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
 import java.io.File
+import java.security.SecureRandom
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -30,6 +34,8 @@ class MainActivity : ComponentActivity() {
     private lateinit var unloadButton: Button
     private lateinit var sendButton: Button
     private lateinit var apiButton: Button
+    private lateinit var copyTokenButton: Button
+    private lateinit var apiToken: String
 
     private val openModel = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) importModel(uri)
@@ -38,6 +44,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         engine = LocalModelEngine(cacheDir)
+        apiToken = getOrCreateApiToken()
         buildUi()
         status.text = "No model loaded. Import a .litertlm model to begin."
     }
@@ -89,6 +96,15 @@ class MainActivity : ComponentActivity() {
             text = "Start localhost API"
             setOnClickListener { toggleApi() }
         }
+        copyTokenButton = Button(this).apply {
+            text = "Copy API token"
+            isEnabled = false
+            setOnClickListener {
+                val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                clipboard.setPrimaryClip(ClipData.newPlainText("Universal Inference API token", apiToken))
+                status.text = "API token copied. Keep it private."
+            }
+        }
         root.addView(title)
         root.addView(status)
         root.addView(importButton)
@@ -100,6 +116,7 @@ class MainActivity : ComponentActivity() {
         root.addView(prompt)
         root.addView(sendButton)
         root.addView(apiButton)
+        root.addView(copyTokenButton)
         setContentView(root)
     }
 
@@ -199,13 +216,26 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun getOrCreateApiToken(): String {
+        val preferences = getSharedPreferences("local_api", MODE_PRIVATE)
+        preferences.getString("token", null)?.let { return it }
+        val bytes = ByteArray(32)
+        SecureRandom().nextBytes(bytes)
+        val token = bytes.joinToString("") { value ->
+            (value.toInt() and 0xff).toString(16).padStart(2, '0')
+        }
+        preferences.edit().putString("token", token).apply()
+        return token
+    }
+
     private fun toggleApi() {
         if (apiServer == null) {
             try {
-                apiServer = LoopbackApiServer(engine)
+                apiServer = LoopbackApiServer(engine, apiToken)
                 val address = apiServer!!.start()
                 apiButton.text = "Stop localhost API"
-                status.text = "Private API listening on " + address + " (loopback only)."
+                copyTokenButton.isEnabled = true
+                status.text = "Private API listening on " + address + ". Copy the bearer token for your local client."
             } catch (error: Throwable) {
                 apiServer?.close()
                 apiServer = null
@@ -215,6 +245,7 @@ class MainActivity : ComponentActivity() {
             apiServer?.close()
             apiServer = null
             apiButton.text = "Start localhost API"
+            copyTokenButton.isEnabled = false
             status.text = "Local API stopped."
         }
     }
