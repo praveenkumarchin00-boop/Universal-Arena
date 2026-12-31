@@ -3,6 +3,7 @@ package ai.universalarena.inference
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.os.Bundle
+import android.os.StatFs
 import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.Button
@@ -101,13 +102,24 @@ class MainActivity : ComponentActivity() {
             loadButton.isEnabled = false
             try {
                 val file = withContext(Dispatchers.IO) {
-                    val displayName = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
-                        ?.use { cursor ->
-                            if (cursor.moveToFirst()) cursor.getString(0) else null
-                        } ?: "model.litertlm"
+                    val metadata = contentResolver.query(
+                        uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null
+                    )?.use { cursor ->
+                        if (cursor.moveToFirst()) {
+                            Pair(cursor.getString(0), if (cursor.isNull(1)) -1L else cursor.getLong(1))
+                        } else null
+                    }
+                    val displayName = metadata?.first ?: "model.litertlm"
+                    val declaredSize = metadata?.second ?: -1L
                     val safeName = displayName.substringAfterLast('/')
                     require(safeName.endsWith(".litertlm", ignoreCase = true)) {
                         "Selected file is not a .litertlm model. GGUF files need the llama.cpp runtime."
+                    }
+                    val availableBytes = StatFs(filesDir.absolutePath).availableBytes
+                    if (declaredSize > 0L) {
+                        require(availableBytes > declaredSize + 100L * 1024L * 1024L) {
+                            "Not enough free storage to import this model safely. Free up space and retry."
+                        }
                     }
                     val destination = File(filesDir, safeName)
                     val temporary = File(filesDir, safeName + ".importing")
