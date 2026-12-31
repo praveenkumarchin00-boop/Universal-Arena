@@ -174,6 +174,12 @@ def build_user_prompt(state, job):
     return "\n".join(sections)
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Never follow redirects: local prompts must not be forwarded elsewhere."""
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
 def call_model(model, config, prompt):
     endpoint = model["base_url"].rstrip("/") + "/chat/completions"
     payload = {
@@ -198,7 +204,8 @@ def call_model(model, config, prompt):
     request = urllib.request.Request(endpoint, data=raw, headers=headers, method="POST")
     timeout = int(model.get("timeout_seconds", config.get("timeout_seconds", 300)))
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
+        opener = urllib.request.build_opener(_NoRedirect)
+        with opener.open(request, timeout=timeout) as response:
             result = json.loads(response.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
         detail = exc.read().decode("utf-8", errors="replace")[:2000]
