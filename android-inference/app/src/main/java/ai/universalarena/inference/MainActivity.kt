@@ -1,0 +1,181 @@
+package ai.universalarena.inference
+
+import android.app.Activity
+import android.net.Uri
+import android.os.Bundle
+import android.view.Gravity
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.lifecycleScope
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+class MainActivity : Activity() {
+    private lateinit var engine: LocalModelEngine
+    private var apiServer: LoopbackApiServer? = null
+    private var selectedModel: File? = null
+    private lateinit var status: TextView
+    private lateinit var transcript: TextView
+    private lateinit var prompt: EditText
+    private lateinit var loadButton: Button
+    private lateinit var sendButton: Button
+    private lateinit var apiButton: Button
+
+    private val openModel = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) importModel(uri)
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        engine = LocalModelEngine(cacheDir)
+        buildUi()
+        status.text = "No model loaded. Import a .litertlm model to begin."
+    }
+
+    private fun buildUi() {
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(24, 28, 24, 20)
+        }
+        val title = TextView(this).apply {
+            text = "Universal Inference"
+            textSize = 24f
+        }
+        status = TextView(this).apply {
+            textSize = 14f
+            setPadding(0, 12, 0, 12)
+        }
+        val importButton = Button(this).apply {
+            text = "Import .litertlm model"
+            setOnClickListener { openModel.launch(arrayOf("*/*")) }
+        }
+        loadButton = Button(this).apply {
+            text = "Load model (CPU)"
+            isEnabled = false
+            setOnClickListener { loadSelectedModel() }
+        }
+        transcript = TextView(this).apply {
+            textSize = 15f
+            setTextIsSelectable(true)
+            text = "Local chat output will appear here."
+        }
+        val scroll = ScrollView(this).apply { addView(transcript) }
+        prompt = EditText(this).apply {
+            hint = "Ask your local model..."
+            minLines = 2
+            gravity = Gravity.TOP
+        }
+        sendButton = Button(this).apply {
+            text = "Send"
+            isEnabled = false
+            setOnClickListener { sendPrompt() }
+        }
+        apiButton = Button(this).apply {
+            text = "Start localhost API"
+            setOnClickListener { toggleApi() }
+        }
+        root.addView(title)
+        root.addView(status)
+        root.addView(importButton)
+        root.addView(loadButton)
+        root.addView(scroll, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+        ))
+        root.addView(prompt)
+        root.addView(sendButton)
+        root.addView(apiButton)
+        setContentView(root)
+    }
+
+    private fun importModel(uri: Uri) {
+        lifecycleScope.launch {
+            status.text = "Importing model..."
+            loadButton.isEnabled = false
+            try {
+                val file = withContext(Dispatchers.IO) {
+                    val destination = File(filesDir, "local-model.litertlm")
+                    contentResolver.openInputStream(uri).use { input ->
+                        requireNotNull(input) { "Could not open selected file." }
+                        destination.outputStream().use { output -> input.copyTo(output) }
+                    }
+                    require(destination.length() > 0L) { "The selected file is empty." }
+                    destination
+                }
+                selectedModel = file
+                status.text = "Imported model (" + (file.length() / (1024 * 1024)) + " MB). Tap Load model."
+                loadButton.isEnabled = true
+            } catch (error: Throwable) {
+                status.text = "Import failed: " + (error.message ?: "unknown error")
+            }
+        }
+    }
+
+    private fun loadSelectedModel() {
+        val file = selectedModel ?: return
+        loadButton.isEnabled = false
+        status.text = "Loading model on CPU. First load may take a while..."
+        lifecycleScope.launch {
+            try {
+                engine.load(file)
+                status.text = "Model ready: " + file.nameWithoutExtension + ". Runs locally on this device."
+                sendButton.isEnabled = true
+            } catch (error: Throwable) {
+                status.text = "Model load failed: " + (error.message ?: "unknown error")
+                loadButton.isEnabled = true
+            }
+        }
+    }
+
+    private fun sendPrompt() {
+        val text = prompt.text.toString().trim()
+        if (text.isEmpty()) return
+        sendButton.isEnabled = false
+        transcript.append("\n\nYou: " + text + "\nAssistant: ")
+        prompt.text.clear()
+        lifecycleScope.launch {
+            try {
+                engine.generate(text) { chunk ->
+                    runOnUiThread { transcript.append(chunk) }
+                }
+                runOnUiThread { transcript.append("\n") }
+            } catch (error: Throwable) {
+                runOnUiThread { transcript.append("\n[Error: " + (error.message ?: "unknown error") + "]\n") }
+            } finally {
+                sendButton.isEnabled = true
+            }
+        }
+    }
+
+    private fun toggleApi() {
+        if (apiServer == null) {
+            try {
+                apiServer = LoopbackApiServer(engine)
+                val address = apiServer!!.start()
+                apiButton.text = "Stop localhost API"
+                status.text = "Private API listening on " + address + " (loopback only)."
+            } catch (error: Throwable) {
+                apiServer?.close()
+                apiServer = null
+                status.text = "Could not start API: " + (error.message ?: "unknown error")
+            }
+        } else {
+            apiServer?.close()
+            apiServer = null
+            apiButton.text = "Start localhost API"
+            status.text = "Local API stopped."
+        }
+    }
+
+    override fun onDestroy() {
+        apiServer?.close()
+        engine.close()
+        super.onDestroy()
+    }
+}
