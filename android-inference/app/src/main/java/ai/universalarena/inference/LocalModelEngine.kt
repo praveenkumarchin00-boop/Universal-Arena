@@ -43,15 +43,7 @@ class LocalModelEngine(private val cacheDirectory: File) : AutoCloseable {
         try {
             candidate.initialize()
             engine = candidate
-            conversation = candidate.createConversation(
-                ConversationConfig(
-                    systemInstruction = Contents.of(
-                        "You are a helpful assistant. Be accurate and explain uncertainty."
-                    ),
-                    samplerConfig = SamplerConfig(topK = 10, topP = 0.95, temperature = 0.2),
-                    maxOutputToken = 1024
-                )
-            )
+            conversation = candidate.createConversation(newConversationConfig())
             loadedPath = modelFile.absolutePath
         } catch (error: Throwable) {
             // LiteRT-LM requires that an Engine whose initialize() failed is not closed.
@@ -83,6 +75,31 @@ class LocalModelEngine(private val cacheDirectory: File) : AutoCloseable {
             }
             result.toString()
         }
+
+    /**
+     * Stateless request path for OpenAI-compatible clients such as Universal-Arena.
+     * Each request gets a fresh conversation so competitors cannot see earlier prompts.
+     */
+    suspend fun generateIsolated(prompt: String): String = withContext(dispatcher) {
+        require(prompt.isNotBlank()) { "Prompt cannot be empty." }
+        val activeEngine = engine ?: error("No model is loaded.")
+        val isolated = activeEngine.createConversation(newConversationConfig())
+        try {
+            val result = StringBuilder()
+            isolated.sendMessageAsync(prompt).collect { chunk -> result.append(chunk.toString()) }
+            result.toString()
+        } finally {
+            isolated.close()
+        }
+    }
+
+    private fun newConversationConfig() = ConversationConfig(
+        systemInstruction = Contents.of(
+            "You are a helpful assistant. Be accurate and explain uncertainty."
+        ),
+        samplerConfig = SamplerConfig(topK = 10, topP = 0.95, temperature = 0.2),
+        maxOutputToken = 1024
+    )
 
     suspend fun unload() = withContext(dispatcher) { releaseOnOwnerThread() }
 
