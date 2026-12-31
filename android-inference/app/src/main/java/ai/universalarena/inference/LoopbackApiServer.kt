@@ -124,7 +124,7 @@ class LoopbackApiServer(private val engine: LocalModelEngine) : AutoCloseable {
                                 JSONObject().put("error", "No model is loaded in Universal Inference"))
                             return
                         }
-                        val answer = runBlocking { engine.generate(prompt) }
+                        val answer = runBlocking { engine.generateIsolated(prompt) }
                         val choice = JSONObject()
                             .put("index", 0)
                             .put("message", JSONObject().put("role", "assistant").put("content", answer))
