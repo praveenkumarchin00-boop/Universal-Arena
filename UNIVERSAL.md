@@ -31,13 +31,11 @@ Do not expose your local inference server to the public internet. Keep its bind 
 
 1. Install Python in Termux: `pkg update && pkg install python`.
 2. Put this repository on the phone (for example, clone it with Git in Termux).
-3. **Google AI Edge Gallery users: read [EDGE_GALLERY.md](EDGE_GALLERY.md) first.** The stock Gallery app's MCP client feature is not an OpenAI-compatible inference server. You need a trusted local API-enabled build/bridge before this runner can call its loaded model. Do not assume the stock app exposes `/v1/chat/completions`.
-4. Once a local OpenAI-compatible server is actually running, copy the matching example config to `config.json`, set the exact model ID returned by `GET /v1/models`, and keep the endpoint on `127.0.0.1`.
-5. Keep one model loaded on an 8 GB phone for the first test. The default config does this. If a
-   model-serving layer can safely switch model IDs without keeping all weights resident, add those
-   model IDs as entries and assign them to roles in `role_models`. Separate running servers may
-   keep multiple model weights in RAM, so do not start several servers unless memory allows it.
-6. Run the connection-only check first: `python skills/arena/universal_runner.py --config config.json --check-connection`. It probes `/v1/models` only and sends no prompt or private files. Then start with 4 competitors. The original `--quick` preset is 16 competitors and is much heavier than a small smoke test.
+3. Build and install the standalone app described in [android-inference/README.md](android-inference/README.md). It uses LiteRT-LM directly and does not require Google AI Edge Gallery.
+4. Import a compatible `.litertlm` model, load it, and explicitly start its localhost API. The API base URL is `http://127.0.0.1:8765/v1`.
+5. Copy `config.universal-inference.example.json` to `config.json`. Confirm the model ID with `GET /v1/models` and replace the example `model` value if necessary.
+6. Run the connection-only check first: `python skills/arena/universal_runner.py --config config.json --check-connection`. It probes `/v1/models` only and sends no prompt or private files. Start with 2 competitors, then 4 if latency and memory are acceptable.
+7. Keep one model loaded on an 8 GB phone. The current Android MVP supports one LiteRT-LM model at a time and uses a conservative output limit. Its API currently supports `stream=false` only. Do not run multiple resident models or large Arena brackets on the phone.
 
 Example:
 
@@ -63,9 +61,11 @@ exceed a small model's context window. The runner stops with an explicit error r
 truncating source material. Increase `max_prompt_characters` only when the selected model really
 supports the required context length.
 
-## Google AI Edge Gallery
+## Standalone Android inference app
 
-See [EDGE_GALLERY.md](EDGE_GALLERY.md) for the exact stock-app limitation, the local API requirements, a dedicated config template, and safe setup checks. The runner is compatible with a Gallery-derived local API server; compatibility is not proof that the official Gallery release exposes that server.
+The first native app implementation is in [android-inference/](android-inference/). It runs LiteRT-LM directly, imports local `.litertlm` model files, streams chat output in-app, and exposes an optional loopback API at `127.0.0.1:8765`. It is independent of the Google AI Edge Gallery app.
+
+The API MVP supports `GET /health`, `GET /v1/models`, and non-streaming `POST /v1/chat/completions`. It is not device-validated until installed and tested on the target phone. The API is only available while the app is alive and the user has turned it on. Keep it bound to loopback.
 
 ## Model configuration
 
