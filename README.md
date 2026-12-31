@@ -22,7 +22,7 @@ This fork adds a model-independent execution backend while preserving the origin
 - Prompts, source files, outputs and scores stay in the local Arena run folder.
 - The original Claude Code instructions remain available as an optional upstream-compatible path.
 
-See [UNIVERSAL.md](UNIVERSAL.md) for Android/Termux setup and privacy details. Start with 4 competitors on an 8 GB phone.
+See [UNIVERSAL.md](UNIVERSAL.md) for Android/Termux setup and privacy details. If you use Google AI Edge Gallery, read [EDGE_GALLERY.md](EDGE_GALLERY.md): the stock app's MCP client is not an inference API, so a trusted local API-enabled build/bridge is required before Arena can call it. Use the connection-only check before the first run. Start with 4 competitors on an 8 GB phone.
 
 Quick smoke test:
 
@@ -35,7 +35,9 @@ Copy `config.example.json` to `config.json` and change the model names and local
 
 ## Install
 
-Paste this into Claude:
+**Universal local mode:** clone this repository in Termux and follow [UNIVERSAL.md](UNIVERSAL.md). Google AI Edge Gallery users must also follow [EDGE_GALLERY.md](EDGE_GALLERY.md).
+
+**Original Claude Code mode (optional):** Paste this into Claude:
 
 ```
 https://github.com/Jakeschincariol/arena-skill
@@ -61,7 +63,7 @@ Claude Code namespaces plugin skills, so installed as a plugin it shows up as `/
 Copy the folder instead if you want plain `/arena`. Project-local instead of global: copy the same
 folder into your repo's `.claude/skills/`.
 
-It needs Claude Code, because it spawns sub-agents with the Agent tool, and Python 3.8 or newer.
+The original Claude Code skill path needs Claude Code because it spawns sub-agents with the Agent tool. The Universal local runner instead uses Python 3.8+ and a local OpenAI-compatible inference endpoint; it does not require Claude Code.
 Nothing to pip install.
 
 ## Use it
