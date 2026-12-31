@@ -31,10 +31,10 @@ Edge Gallery. The first runtime target is LiteRT-LM; other runtimes such as llam
 behind the same adapter interface. Edge Gallery remains optional and your existing installation
 does not need to be changed.
 
-See [android-inference/README.md](android-inference/README.md) for the architecture, runtime plan,
-privacy requirements and implementation status. The Android app and local API are not built yet;
-do not configure Arena against a placeholder endpoint. Start with one resident model and a small
-2-competitor smoke test once the app is implemented and verified.
+See [android-inference/README.md](android-inference/README.md) for the Android app source, build
+instructions, model-import steps, localhost API and current validation limits. The first MVP source
+now includes a LiteRT-LM chat UI and an optional loopback API on 127.0.0.1:8765. It is not yet
+device-validated; do not configure Arena until the APK build and phone-side API test pass.
 
 Quick smoke test (after a compatible local OpenAI-style server is running):
 
@@ -48,8 +48,8 @@ Copy `config.example.json` to `config.json` and change the model names and local
 ## Install
 
 **Universal local mode:** clone this repository in Termux and follow [UNIVERSAL.md](UNIVERSAL.md).
-The Android inference app is a separate workstream; follow
-[android-inference/README.md](android-inference/README.md) for its status.
+Build the standalone Android inference app from [android-inference/README.md](android-inference/README.md);
+the app exposes a loopback API that the Arena runner can call after device validation.
 
 **Original Claude Code mode (optional):** Paste this into Claude:
 
