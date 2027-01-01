@@ -10,8 +10,8 @@ android {
         applicationId = "ai.universalarena.inference.diag2"
         minSdk = 24
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.3.1"
+        versionCode = 2
+        versionName = "0.3.2"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -28,4 +28,5 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.10.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     implementation("com.google.ai.edge.litertlm:litertlm-android:0.21.0")
+    implementation("org.nanohttpd:nanohttpd:2.3.1")
 }
