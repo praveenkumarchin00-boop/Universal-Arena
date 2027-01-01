@@ -3,6 +3,8 @@
 #include <unistd.h>
 
 #include <cmath>
+#include <cstdlib>
+#include <limits>
 #include <iomanip>
 #include <string>
 
@@ -258,40 +260,77 @@ extern "C" JNIEXPORT jstring JNICALL JNI_METHOD(bench_1model)(
   return env->NewStringUTF(result.str().c_str());
 }
 
-extern "C" JNIEXPORT jlong JNICALL JNI_METHOD(new_1batch)(JNIEnv *, jobject,
+extern "C" JNIEXPORT jlong JNICALL JNI_METHOD(new_1batch)(JNIEnv *env, jobject,
                                                           jint n_tokens,
                                                           jint embd,
                                                           jint n_seq_max) {
-  // Source: Copy of llama.cpp:llama_batch_init but heap-allocated.
+  if (n_tokens <= 0 || n_seq_max <= 0 || embd < 0) {
+    env->ThrowNew(env->FindClass("java/lang/IllegalArgumentException"),
+                  "Invalid llama.cpp batch dimensions.");
+    return 0;
+  }
 
-  auto *batch = new llama_batch{
+  auto *batch = new (std::nothrow) llama_batch{
       0, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
   };
+  if (!batch) {
+    env->ThrowNew(env->FindClass("java/lang/OutOfMemoryError"),
+                  "Unable to allocate llama.cpp batch.");
+    return 0;
+  }
 
-  if (embd) {
-    batch->embd = (float *)malloc(sizeof(float) * n_tokens * embd);
+  if (embd > 0) {
+    batch->embd = static_cast<float *>(calloc(static_cast<size_t>(n_tokens) * embd, sizeof(float)));
   } else {
-    batch->token = (llama_token *)malloc(sizeof(llama_token) * n_tokens);
+    batch->token = static_cast<llama_token *>(calloc(n_tokens, sizeof(llama_token)));
+  }
+  batch->pos = static_cast<llama_pos *>(calloc(n_tokens, sizeof(llama_pos)));
+  batch->n_seq_id = static_cast<int32_t *>(calloc(n_tokens, sizeof(int32_t)));
+  batch->seq_id = static_cast<llama_seq_id **>(calloc(n_tokens, sizeof(llama_seq_id *)));
+  batch->logits = static_cast<int8_t *>(calloc(n_tokens, sizeof(int8_t)));
+
+  bool ok = (embd > 0 ? batch->embd != nullptr : batch->token != nullptr) &&
+            batch->pos && batch->n_seq_id && batch->seq_id && batch->logits;
+  if (ok) {
+    for (int i = 0; i < n_tokens; ++i) {
+      batch->seq_id[i] = static_cast<llama_seq_id *>(calloc(n_seq_max, sizeof(llama_seq_id)));
+      if (!batch->seq_id[i]) { ok = false; break; }
+    }
   }
 
-  batch->pos = (llama_pos *)malloc(sizeof(llama_pos) * n_tokens);
-  batch->n_seq_id = (int32_t *)malloc(sizeof(int32_t) * n_tokens);
-  batch->seq_id = (llama_seq_id **)malloc(sizeof(llama_seq_id *) * n_tokens);
-  for (int i = 0; i < n_tokens; ++i) {
-    batch->seq_id[i] = (llama_seq_id *)malloc(sizeof(llama_seq_id) * n_seq_max);
+  if (!ok) {
+    if (batch->seq_id) {
+      for (int i = 0; i < n_tokens; ++i) free(batch->seq_id[i]);
+    }
+    free(batch->seq_id);
+    free(batch->n_seq_id);
+    free(batch->pos);
+    free(batch->token);
+    free(batch->embd);
+    free(batch->logits);
+    delete batch;
+    env->ThrowNew(env->FindClass("java/lang/OutOfMemoryError"),
+                  "Unable to allocate llama.cpp batch buffers.");
+    return 0;
   }
-  batch->logits = (int8_t *)malloc(sizeof(int8_t) * n_tokens);
 
   return reinterpret_cast<jlong>(batch);
 }
 
 extern "C" JNIEXPORT void JNICALL JNI_METHOD(free_1batch)(JNIEnv *, jobject,
-                                                          jlong batch_pointer) {
-  // llama_batch_free(*reinterpret_cast<llama_batch *>(batch_pointer));
+                                                          jlong batch_pointer,
+                                                          jint n_tokens) {
   const auto batch = reinterpret_cast<llama_batch *>(batch_pointer);
   if (!batch) return;
-  if (batch->seq_id) { for (int i = 0; i < 4096; ++i) free(batch->seq_id[i]); }
-  free(batch->seq_id); free(batch->n_seq_id); free(batch->pos); free(batch->token); free(batch->embd); free(batch->logits);
+  if (batch->seq_id) {
+    for (int i = 0; i < n_tokens; ++i) free(batch->seq_id[i]);
+  }
+  free(batch->seq_id);
+  free(batch->n_seq_id);
+  free(batch->pos);
+  free(batch->token);
+  free(batch->embd);
+  free(batch->logits);
   delete batch;
 }
 
