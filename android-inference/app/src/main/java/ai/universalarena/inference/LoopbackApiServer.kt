@@ -1,6 +1,7 @@
 package ai.universalarena.inference
 
 import java.io.BufferedInputStream
+import java.io.BufferedOutputStream
 import java.io.ByteArrayOutputStream
 import java.net.InetAddress
 import java.net.ServerSocket
