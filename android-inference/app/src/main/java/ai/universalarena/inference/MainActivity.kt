@@ -270,7 +270,7 @@ class MainActivity : ComponentActivity() {
                         status.text = lines.joinToString("\n")
                     }
                 }
-                val address = apiServer!!.start()
+                val address = apiServer!!.startServer()
                 apiButton.text = "Stop localhost API"
                 copyTokenButton.isEnabled = true
                 apiTestButton.isEnabled = true
