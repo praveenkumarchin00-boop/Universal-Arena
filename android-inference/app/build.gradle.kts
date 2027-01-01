@@ -6,13 +6,12 @@ android {
     namespace = "ai.universalarena.inference"
     compileSdk = 36
     defaultConfig {
-        // Separate package so this build installs alongside the original app
-        // without replacing it or touching its private model/token data.
-        applicationId = "ai.universalarena.inference.next"
+        // Diagnostic package stays separate from both earlier installs.
+        applicationId = "ai.universalarena.inference.diag"
         minSdk = 24
         targetSdk = 35
         versionCode = 1
-        versionName = "0.2.0"
+        versionName = "0.3.0"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
