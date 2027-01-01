@@ -247,7 +247,7 @@ def parse_file_bundle(response, expected_paths):
             def _part_order(pair):
                 key = pair[0]
                 return (0, int(key)) if str(key).isdigit() else (1, str(key))
-            normalized[path] = "\\n".join(part for _, part in sorted(item.items(), key=_part_order))
+            normalized[path] = "\n".join(part for _, part in sorted(item.items(), key=_part_order))
             continue
         raise RunnerError("every output path must map to a string (or an object of string sections)")
     return normalized
