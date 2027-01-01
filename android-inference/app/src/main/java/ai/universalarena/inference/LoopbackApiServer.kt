@@ -2,12 +2,12 @@ package ai.universalarena.inference
 
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
+import java.io.ByteArrayOutputStream
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
-import java.util.concurrent.Executors
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
@@ -25,7 +25,6 @@ class LoopbackApiServer(private val engine: LocalModelEngine, private val apiTok
 
     @Volatile private var running = false
     private var server: ServerSocket? = null
-    private val clients = Executors.newSingleThreadExecutor()
 
     @Synchronized
     fun start(): String {
@@ -38,7 +37,7 @@ class LoopbackApiServer(private val engine: LocalModelEngine, private val apiTok
             while (running) {
                 try {
                     val client = socket.accept()
-                    clients.execute { handle(client) }
+                    Thread({ handle(client) }, "universal-api-client").apply { isDaemon = true }.start()
                 } catch (_: Exception) {
                     if (running) stop()
                 }
@@ -162,19 +161,24 @@ class LoopbackApiServer(private val engine: LocalModelEngine, private val apiTok
     }
 
     private fun readHeaders(input: BufferedInputStream): ByteArray? {
-        val bytes = ArrayList<Byte>()
-        var state = 0
-        while (bytes.size < MAX_HEADER_BYTES) {
+        // Read until the exact HTTP header terminator. A rolling four-byte
+        // check avoids state-machine edge cases across arbitrary TCP reads.
+        val bytes = ByteArrayOutputStream()
+        var b0 = -1
+        var b1 = -1
+        var b2 = -1
+        var b3 = -1
+        while (bytes.size() < MAX_HEADER_BYTES) {
             val value = input.read()
-            if (value < 0) return null
-            bytes.add(value.toByte())
-            state = when {
-                state == 0 && value == 13 -> 1
-                state == 1 && value == 10 -> 2
-                state == 2 && value == 13 -> 3
-                state == 3 && value == 10 -> return bytes.toByteArray()
-                value == 13 -> 1
-                else -> 0
+            if (value < 0) return if (bytes.size() == 0) null else
+                throw IllegalArgumentException("Connection closed before HTTP headers were complete")
+            bytes.write(value)
+            b0 = b1
+            b1 = b2
+            b2 = b3
+            b3 = value
+            if (b0 == 13 && b1 == 10 && b2 == 13 && b3 == 10) {
+                return bytes.toByteArray()
             }
         }
         throw IllegalArgumentException("HTTP headers exceed size limit")
@@ -193,6 +197,5 @@ class LoopbackApiServer(private val engine: LocalModelEngine, private val apiTok
 
     override fun close() {
         stop()
-        clients.shutdownNow()
     }
 }
