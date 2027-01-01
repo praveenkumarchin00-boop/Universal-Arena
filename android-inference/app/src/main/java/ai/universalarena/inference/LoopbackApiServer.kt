@@ -16,7 +16,7 @@ import org.json.JSONObject
  * MVP OpenAI-style HTTP adapter. It binds only to IPv4 loopback.
  * Chat completions currently support stream=false.
  */
-class LoopbackApiServer(private val engine: LocalModelEngine, private val apiToken: String) : AutoCloseable {
+class LoopbackApiServer(private val engine: LocalModelEngine, private val apiToken: String, private val onDiagnostic: (String) -> Unit = {}) : AutoCloseable {
     companion object {
         const val PORT = 8765
         private const val MAX_BODY_BYTES = 256 * 1024
@@ -33,13 +33,19 @@ class LoopbackApiServer(private val engine: LocalModelEngine, private val apiTok
         check(socket.inetAddress.isLoopbackAddress) { "Refusing a non-loopback bind." }
         server = socket
         running = true
+        onDiagnostic("Socket bound; starting accept loop on 127.0.0.1:$PORT")
         Thread({
+            onDiagnostic("Accept loop active; waiting for a client")
             while (running) {
                 try {
                     val client = socket.accept()
+                    onDiagnostic("Client accepted from ${client.inetAddress.hostAddress}; reading HTTP headers")
                     Thread({ handle(client) }, "universal-api-client").apply { isDaemon = true }.start()
-                } catch (_: Exception) {
-                    if (running) stop()
+                } catch (error: Exception) {
+                    if (running) {
+                        onDiagnostic("Accept loop error: ${error.javaClass.simpleName}: ${error.message}")
+                        stop()
+                    }
                 }
             }
         }, "universal-loopback-api").apply { isDaemon = true }.start()
@@ -59,7 +65,8 @@ class LoopbackApiServer(private val engine: LocalModelEngine, private val apiTok
                 client.soTimeout = 120_000
                 val input = BufferedInputStream(client.getInputStream())
                 val output = BufferedOutputStream(client.getOutputStream())
-                val headerBytes = readHeaders(input) ?: return
+                val headerBytes = readHeaders(input) ?: run { onDiagnostic("Client closed before sending headers"); return }
+                onDiagnostic("HTTP headers received (${headerBytes.size} bytes)")
                 val headers = String(headerBytes, StandardCharsets.US_ASCII)
                 val requestLine = headers.lineSequence().firstOrNull().orEmpty().split(' ')
                 if (requestLine.size < 2) {
@@ -100,6 +107,7 @@ class LoopbackApiServer(private val engine: LocalModelEngine, private val apiTok
 
                 when {
                     method == "GET" && path == "/health" -> {
+                        onDiagnostic("Health request parsed; sending HTTP 200")
                         respond(output, 200, "OK",
                             JSONObject().put("status", "ok").put("bind", "127.0.0.1"))
                     }
@@ -151,6 +159,7 @@ class LoopbackApiServer(private val engine: LocalModelEngine, private val apiTok
                     else -> respond(output, 404, "Not Found", JSONObject().put("error", "Unknown endpoint"))
                 }
             } catch (error: Throwable) {
+                onDiagnostic("Client handler error: ${error.javaClass.simpleName}: ${error.message}")
                 try {
                     val output = BufferedOutputStream(client.getOutputStream())
                     respond(output, 500, "Internal Server Error",
@@ -193,6 +202,7 @@ class LoopbackApiServer(private val engine: LocalModelEngine, private val apiTok
         output.write(header.toByteArray(StandardCharsets.US_ASCII))
         output.write(bytes)
         output.flush()
+        onDiagnostic("HTTP $status response flushed")
     }
 
     override fun close() {
