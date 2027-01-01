@@ -53,7 +53,7 @@ No changes were made to upstream OpenWeights. This audit is being committed only
 | Multi-agent delegation | Not implemented in inspected tool-calling assessment | No general planner/researcher/reviewer coordinator found |
 | Capability-based model routing | Not implemented | Existing router chooses runtime by suffix, not model by task/quality |
 | Local OpenAI-compatible server | Not found in inspected README/docs/code search | No documented server endpoint for external Arena runner |
-| LiteRT-LM PTE-free format | Not supported by current OpenWeights format enum | Universal-Arena has a separate LiteRT-LM implementation |
+| LiteRT-LM (.litertlm) | Not supported by current OpenWeights format enum | Universal-Arena has a separate LiteRT-LM implementation |
 | ONNX Runtime / MNN adapters | Not in current engine registrations | Optional later adapters |
 
 ### Source-level findings
