@@ -440,7 +440,15 @@ extern "C" JNIEXPORT jstring JNICALL JNI_METHOD(completion_1loop)(
   const auto model = llama_get_model(context);
   const auto vocab = llama_model_get_vocab(model);
 
-  if (!la_int_var) la_int_var = env->GetObjectClass(intvar_ncur);
+  // Keep the class reference beyond this JNI call. GetObjectClass()
+  // returns a local reference which becomes invalid when the call returns.
+  if (!la_int_var) {
+    jclass local_class = env->GetObjectClass(intvar_ncur);
+    if (!local_class) return nullptr;
+    la_int_var = static_cast<jclass>(env->NewGlobalRef(local_class));
+    env->DeleteLocalRef(local_class);
+    if (!la_int_var) return nullptr;
+  }
   if (!la_int_var_value)
     la_int_var_value = env->GetMethodID(la_int_var, "getValue", "()I");
   if (!la_int_var_inc)
