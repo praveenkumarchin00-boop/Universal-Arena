@@ -54,12 +54,13 @@ internal class LlamaNative : Closeable {
         require(prompt.isNotBlank()) { "Prompt cannot be empty." }
         check(model != 0L && context != 0L && batch != 0L && sampler != 0L) { "No GGUF model is loaded." }
         val promptTokens = intArrayOf(0)
-        val initial = completion_init(context, batch, prompt, false, outputLimit, promptTokens)
+        val initial = completion_init(context, batch, prompt, false, 0, promptTokens)
         check(initial > 0) { "Prompt could not be evaluated by llama.cpp." }
+        val generationLimit = (initial + outputLimit).coerceAtMost(2048)
         val cursor = IntVar(initial)
         try {
-            while (cursor.value <= outputLimit) {
-                val chunk = completion_loop(context, batch, sampler, outputLimit, cursor) ?: break
+            while (cursor.value <= generationLimit) {
+                val chunk = completion_loop(context, batch, sampler, generationLimit, cursor) ?: break
                 if (chunk.isNotEmpty()) emit(chunk)
             }
         } finally { kv_cache_clear(context) }
