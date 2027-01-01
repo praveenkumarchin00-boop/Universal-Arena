@@ -253,7 +253,12 @@ class MainActivity : ComponentActivity() {
         if (apiServer == null) {
             try {
                 apiServer = LoopbackApiServer(engine, apiToken) { message ->
-                    runOnUiThread { status.text = "API diagnostic: " + message }
+                    runOnUiThread {
+                        val lines = (status.text.toString() + "\nAPI diagnostic: " + message)
+                            .lines()
+                            .takeLast(12)
+                        status.text = lines.joinToString("\n")
+                    }
                 }
                 val address = apiServer!!.start()
                 apiButton.text = "Stop localhost API"
