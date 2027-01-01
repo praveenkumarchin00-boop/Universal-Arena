@@ -101,11 +101,13 @@ class LoopbackApiServer(private val engine: LocalModelEngine, private val apiTok
                     if (count < 0) break
                     read += count
                 }
+                onDiagnostic("HTTP request body received ($read/$contentLength bytes)")
                 if (read != contentLength) {
                     respond(output, 400, "Bad Request", JSONObject().put("error", "Incomplete request body"))
                     return
                 }
 
+                if (path != "/health") onDiagnostic("Bearer authentication passed for $method $path")
                 when {
                     method == "GET" && path == "/health" -> {
                         onDiagnostic("Health request parsed; sending HTTP 200")
@@ -121,6 +123,7 @@ class LoopbackApiServer(private val engine: LocalModelEngine, private val apiTok
                         respond(output, 200, "OK", JSONObject().put("object", "list").put("data", data))
                     }
                     method == "POST" && path == "/v1/chat/completions" -> {
+                        onDiagnostic("Chat completion request body parsed; validating options")
                         val request = JSONObject(String(body, StandardCharsets.UTF_8))
                         if (request.optBoolean("stream", false)) {
                             respond(output, 400, "Bad Request",
@@ -139,13 +142,16 @@ class LoopbackApiServer(private val engine: LocalModelEngine, private val apiTok
                                 JSONObject().put("error", "messages must contain at least one text message"))
                             return
                         }
+                        onDiagnostic("Checking loaded model for chat completion")
                         val model = runBlocking { engine.modelName() }
                         if (model == null) {
                             respond(output, 503, "Service Unavailable",
                                 JSONObject().put("error", "No model is loaded in Universal Inference"))
                             return
                         }
+                        onDiagnostic("Starting LiteRT-LM inference; waiting for model output")
                         val answer = runBlocking { engine.generateIsolated(prompt) }
+                        onDiagnostic("LiteRT-LM inference completed (${answer.length} response characters)")
                         val choice = JSONObject()
                             .put("index", 0)
                             .put("message", JSONObject().put("role", "assistant").put("content", answer))
