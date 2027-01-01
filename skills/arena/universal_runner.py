@@ -235,9 +235,22 @@ def parse_file_bundle(response, expected_paths):
             "output object paths did not match the required paths; expected %s, received %s"
             % (expected_paths, list(value))
         )
-    if not all(isinstance(value[path], str) for path in expected_paths):
-        raise RunnerError("every output path must map to a string")
-    return value
+    normalized = {}
+    for path in expected_paths:
+        item = value[path]
+        if isinstance(item, str):
+            normalized[path] = item
+            continue
+        # Small local models sometimes split a file into numbered JSON fields.
+        # Reassemble those fields in numeric order instead of rejecting valid text.
+        if isinstance(item, dict) and item and all(isinstance(part, str) for part in item.values()):
+            def _part_order(pair):
+                key = pair[0]
+                return (0, int(key)) if str(key).isdigit() else (1, str(key))
+            normalized[path] = "\n".join(part for _, part in sorted(item.items(), key=_part_order))
+            continue
+        raise RunnerError("every output path must map to a string (or an object of string sections)")
+    return normalized
 
 
 def _atomic_write(path, content):
