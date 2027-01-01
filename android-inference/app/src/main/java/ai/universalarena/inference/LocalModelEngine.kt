@@ -61,9 +61,13 @@ class LocalModelEngine(private val cacheDirectory: File) : AutoCloseable {
             conversation = candidate.createConversation(newConversationConfig())
             loadedPath = modelFile.absolutePath
         } catch (error: Throwable) {
-            engine = null
+            conversation?.let { active ->
+                try { active.close() } catch (closeError: Throwable) { error.addSuppressed(closeError) }
+            }
             conversation = null
+            engine = null
             loadedPath = null
+            try { candidate.close() } catch (closeError: Throwable) { error.addSuppressed(closeError) }
             throw error
         }
     }
