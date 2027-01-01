@@ -309,7 +309,14 @@ class MainActivity : ComponentActivity() {
                         connection.doOutput = true
                         connection.setRequestProperty("Authorization", "Bearer " + apiToken)
                         connection.setRequestProperty("Content-Type", "application/json")
-                        val body = """{"model":"Qwen3-0.6B","messages":[{"role":"user","content":"Reply with exactly: local inference works"}],"stream":false}"""
+                        val modelName = engine.modelName() ?: error("No model is loaded.")
+                        val body = org.json.JSONObject()
+                            .put("model", modelName)
+                            .put("messages", org.json.JSONArray().put(
+                                org.json.JSONObject().put("role", "user").put("content", "Reply with exactly: local inference works")
+                            ))
+                            .put("stream", false)
+                            .toString()
                         connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
                         val code = connection.responseCode
                         val stream = if (code in 200..299) connection.inputStream else connection.errorStream
