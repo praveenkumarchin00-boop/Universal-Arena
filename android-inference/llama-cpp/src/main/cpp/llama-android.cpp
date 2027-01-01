@@ -290,7 +290,7 @@ extern "C" JNIEXPORT void JNICALL JNI_METHOD(free_1batch)(JNIEnv *, jobject,
   // llama_batch_free(*reinterpret_cast<llama_batch *>(batch_pointer));
   const auto batch = reinterpret_cast<llama_batch *>(batch_pointer);
   if (!batch) return;
-  if (batch->seq_id) { for (int i = 0; i < batch->n_tokens; ++i) free(batch->seq_id[i]); }
+  if (batch->seq_id) { for (int i = 0; i < 4096; ++i) free(batch->seq_id[i]); }
   free(batch->seq_id); free(batch->n_seq_id); free(batch->pos); free(batch->token); free(batch->embd); free(batch->logits);
   delete batch;
 }
