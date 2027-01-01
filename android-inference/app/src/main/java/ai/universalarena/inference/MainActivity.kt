@@ -252,7 +252,9 @@ class MainActivity : ComponentActivity() {
     private fun toggleApi() {
         if (apiServer == null) {
             try {
-                apiServer = LoopbackApiServer(engine, apiToken)
+                apiServer = LoopbackApiServer(engine, apiToken) { message ->
+                    runOnUiThread { status.text = "API diagnostic: " + message }
+                }
                 val address = apiServer!!.start()
                 apiButton.text = "Stop localhost API"
                 copyTokenButton.isEnabled = true
