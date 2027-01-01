@@ -1,7 +1,7 @@
 name: Android inference app
 on:
   push:
-    branches: [feat/android-inference-engine]
+    branches: [feat/android-inference-engine, fix/direct-socket-response-v031]
     paths: ["android-inference/**", ".github/workflows/android-inference.yml"]
   pull_request:
     paths: ["android-inference/**", ".github/workflows/android-inference.yml"]
