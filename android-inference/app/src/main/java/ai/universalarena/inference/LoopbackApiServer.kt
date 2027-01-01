@@ -1,7 +1,6 @@
 package ai.universalarena.inference
 
 import java.io.BufferedInputStream
-import java.io.BufferedOutputStream
 import java.io.ByteArrayOutputStream
 import java.net.InetAddress
 import java.net.ServerSocket
@@ -64,7 +63,8 @@ class LoopbackApiServer(private val engine: LocalModelEngine, private val apiTok
             try {
                 client.soTimeout = 120_000
                 val input = BufferedInputStream(client.getInputStream())
-                val output = BufferedOutputStream(client.getOutputStream())
+                client.tcpNoDelay = true
+                val output = client.getOutputStream()
                 val headerBytes = readHeaders(input) ?: run { onDiagnostic("Client closed before sending headers"); return }
                 onDiagnostic("HTTP headers received (${headerBytes.size} bytes)")
                 val headers = String(headerBytes, StandardCharsets.US_ASCII)
@@ -193,7 +193,7 @@ class LoopbackApiServer(private val engine: LocalModelEngine, private val apiTok
         throw IllegalArgumentException("HTTP headers exceed size limit")
     }
 
-    private fun respond(output: BufferedOutputStream, status: Int, reason: String, json: JSONObject) {
+    private fun respond(output: java.io.OutputStream, status: Int, reason: String, json: JSONObject) {
         val bytes = json.toString().toByteArray(StandardCharsets.UTF_8)
         val header = "HTTP/1.1 " + status + " " + reason +
             "\r\nContent-Type: application/json; charset=utf-8" +
@@ -202,7 +202,7 @@ class LoopbackApiServer(private val engine: LocalModelEngine, private val apiTok
         output.write(header.toByteArray(StandardCharsets.US_ASCII))
         output.write(bytes)
         output.flush()
-        onDiagnostic("HTTP $status response flushed")
+        onDiagnostic("HTTP $status raw socket write completed (${header.toByteArray(StandardCharsets.US_ASCII).size + bytes.size} bytes)")
     }
 
     override fun close() {
