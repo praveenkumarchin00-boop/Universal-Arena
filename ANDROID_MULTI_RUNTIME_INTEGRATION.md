@@ -57,7 +57,7 @@ Initially keep one model resident on the 8 GB phone. Serialize engine calls on a
 Retain applicable Apache-2.0 copyright, LICENSE, and NOTICE material for copied/adapted upstream code. Record the exact upstream commit SHA in third-party notices. Do not copy upstream signing keys, test keystores, or credentials.
 
 ## Current limitation
-This branch records the integration boundary only. No additional runtime has yet been copied, built, or verified on the user's phone. CI compilation alone is not proof of local inference compatibility.
+The GGUF spike now contains an isolated Android library module, an Arena JNI bridge adapted from the audited PolyEngineInfer revision, a pinned llama.cpp submodule, and routing from the existing model loader for `.gguf` versus `.litertlm`. The code has not yet passed Android CI or a phone-side inference test. It is not yet safe to treat GGUF as production-ready. CI compilation alone is not proof of local inference compatibility.
 
 
 ## Source-level audit and reproducible pin
@@ -74,3 +74,15 @@ The upstream JNI wrapper is tied to its own Kotlin package name. If adapted into
 - Route GGUF only after file validation; expose tokenizer/chat-template handling and context-size settings instead of assuming all GGUF files behave identically.
 - Run a small redistributable GGUF smoke test on device, then test a real supported model. Build success alone is not acceptance.
 - Keep the imported llama.cpp module optional until its native build and device inference pass. Do not increase APK size or break the existing LiteRT path just to make the module appear integrated.
+
+
+## GGUF implementation snapshot (2027-01-02)
+
+- New isolated module: `android-inference/llama-cpp`.
+- Native source: PolyEngineInfer's JNI bridge adapted to the Arena package namespace; original source attribution remains in the file.
+- Native dependency: `android-inference/external/llama.cpp`, pinned as a Git submodule to `bda62193b2a6bebbf515c3c389303094a44458c1`.
+- App routing: `.gguf` uses llama.cpp; `.litertlm` retains the existing LiteRT-LM 0.21.0 path.
+- First target ABI: `arm64-v8a`; CPU backend only.
+- Initial constraints: llama.cpp context 2048 tokens, GGUF output limit 512 tokens by default (adapter maximum 1024); prompts exceeding the context are rejected by the native bridge.
+- CI checkout now initializes submodules recursively and builds the new branch.
+- Not yet verified: Android compilation, native library loading, GGUF inference on the phone, and Arena runner round-trip. Do not install or rely on this build until CI and device tests pass.
