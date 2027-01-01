@@ -58,3 +58,19 @@ Retain applicable Apache-2.0 copyright, LICENSE, and NOTICE material for copied/
 
 ## Current limitation
 This branch records the integration boundary only. No additional runtime has yet been copied, built, or verified on the user's phone. CI compilation alone is not proof of local inference compatibility.
+
+
+## Source-level audit and reproducible pin
+
+The PolyEngineInfer source audit was performed against upstream commit `d1f47fc974ddfbd667d4a2a195a34631ccce439b` (2026-03-29), not a floating branch reference. Its llama.cpp module is not a self-contained Maven dependency: `llamacpp/src/main/cpp/CMakeLists.txt` builds `external/llama.cpp` as a Git submodule. The upstream submodule is pinned to ggml-org/llama.cpp commit `bda62193b2a6bebbf515c3c389303094a44458c1`. A correct import therefore needs both the Android JNI wrapper and that exact native source revision, plus NDK/CMake setup. Copying only the Kotlin adapter would compile neither a runnable backend nor a GGUF loader.
+
+The upstream JNI wrapper is tied to its own Kotlin package name. If adapted into Arena, JNI symbol names must be updated together with the Kotlin package/class or preserved behind a wrapper. The upstream implementation also uses a singleton llama backend and native context/batch/sampler lifecycle; the Arena adapter must serialize load, generate, and unload on one owner thread and clean up partially-created native resources on every failure path. The upstream native C++ code is covered by its own llama.cpp licensing; retain the upstream license and attribution files rather than assuming the PolyEngineInfer Apache-2.0 license replaces dependency terms.
+
+## Implementation gate before importing llama.cpp
+
+- Import the complete pinned submodule recursively; verify its checkout SHA matches the pin above.
+- Add the Android module with arm64-v8a first, NDK 28.2.13676358 and CMake 3.22.1 as declared upstream; check actual CI availability before relying on those versions.
+- Keep the current LiteRT-LM 0.21.0 engine and app API contract unchanged while introducing a backend-neutral engine contract.
+- Route GGUF only after file validation; expose tokenizer/chat-template handling and context-size settings instead of assuming all GGUF files behave identically.
+- Run a small redistributable GGUF smoke test on device, then test a real supported model. Build success alone is not acceptance.
+- Keep the imported llama.cpp module optional until its native build and device inference pass. Do not increase APK size or break the existing LiteRT path just to make the module appear integrated.
