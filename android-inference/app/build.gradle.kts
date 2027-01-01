@@ -7,11 +7,11 @@ android {
     compileSdk = 36
     defaultConfig {
         // Diagnostic package stays separate from both earlier installs.
-        applicationId = "ai.universalarena.inference.diag"
+        applicationId = "ai.universalarena.inference.diag2"
         minSdk = 24
         targetSdk = 35
         versionCode = 1
-        versionName = "0.3.0"
+        versionName = "0.3.1"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
