@@ -297,31 +297,77 @@ class MainActivity : ComponentActivity() {
      */
     private fun runApiSelfTest() {
         apiTestButton.isEnabled = false
-        status.text = "Running in-app API test. This may take up to two minutes..."
+        status.text = "Running staged API diagnostics..."
         lifecycleScope.launch {
             try {
                 val result = withContext(Dispatchers.IO) {
-                    val connection = (URL("http://127.0.0.1:8765/v1/chat/completions").openConnection() as HttpURLConnection)
-                    try {
-                        connection.requestMethod = "POST"
-                        connection.connectTimeout = 10_000
-                        connection.readTimeout = 120_000
-                        connection.doOutput = true
-                        connection.setRequestProperty("Authorization", "Bearer " + apiToken)
-                        connection.setRequestProperty("Content-Type", "application/json")
-                        val body = """{"model":"Qwen3-0.6B","messages":[{"role":"user","content":"Reply with exactly: local inference works"}],"stream":false}"""
-                        connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
-                        val code = connection.responseCode
-                        val stream = if (code in 200..299) connection.inputStream else connection.errorStream
-                        val response = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
-                        "HTTP $code\\n$response"
-                    } finally {
-                        connection.disconnect()
+                    fun request(
+                        path: String,
+                        method: String = "GET",
+                        body: String? = null,
+                        authenticated: Boolean = false
+                    ): Pair<Int, String> {
+                        val connection = URL("http://127.0.0.1:8765$path")
+                            .openConnection() as HttpURLConnection
+                        try {
+                            connection.requestMethod = method
+                            connection.connectTimeout = 5_000
+                            connection.readTimeout = if (path == "/v1/chat/completions") 120_000 else 5_000
+                            connection.setRequestProperty("Accept", "application/json")
+                            if (authenticated) {
+                                connection.setRequestProperty("Authorization", "Bearer $apiToken")
+                            }
+                            if (body != null) {
+                                connection.doOutput = true
+                                connection.setRequestProperty("Content-Type", "application/json")
+                                connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+                            }
+                            val code = connection.responseCode
+                            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+                            val response = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                            return code to response
+                        } finally {
+                            connection.disconnect()
+                        }
                     }
+
+                    val report = StringBuilder()
+                    val health = request("/health")
+                    report.append("1. HTTP health: ").append(health.first).append(" ").append(health.second).append("\n")
+                    if (health.first != 200) {
+                        report.append("STOP: HTTP transport/health endpoint failed. Model inference was not attempted.")
+                        return@withContext report.toString()
+                    }
+
+                    val models = request("/v1/models", authenticated = true)
+                    report.append("2. Authenticated model catalogue: HTTP ").append(models.first).append("\n")
+                    if (models.first != 200) {
+                        report.append(models.second.take(800))
+                        return@withContext report.toString()
+                    }
+                    val modelData = JSONObject(models.second).optJSONArray("data")
+                    if (modelData == null || modelData.length() == 0) {
+                        report.append("Transport and authentication passed, but no model is loaded. Inference was skipped.")
+                        return@withContext report.toString()
+                    }
+                    report.append("Loaded model: ")
+                        .append(modelData.optJSONObject(0)?.optString("id", "unknown"))
+                        .append("\n")
+
+                    val body = """{"model":"Qwen3-0.6B","messages":[{"role":"user","content":"Reply with exactly: local inference works"}],"stream":false}"""
+                    val completion = request(
+                        "/v1/chat/completions",
+                        method = "POST",
+                        body = body,
+                        authenticated = true
+                    )
+                    report.append("3. Authenticated inference: HTTP ").append(completion.first).append("\n")
+                    report.append(completion.second.take(1200))
+                    report.toString()
                 }
-                status.text = "In-app API test finished:\\n" + result
+                status.text = "API diagnostic results:\n$result"
             } catch (error: Throwable) {
-                status.text = "In-app API test failed: " + (error.message ?: error.javaClass.simpleName)
+                status.text = "API diagnostic failed: " + (error.message ?: error.javaClass.simpleName)
             } finally {
                 apiTestButton.isEnabled = apiServer != null
             }
