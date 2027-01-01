@@ -103,7 +103,7 @@ class MainActivity : ComponentActivity() {
             setOnClickListener {
                 val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                 clipboard.setPrimaryClip(ClipData.newPlainText("Universal Inference API token", apiToken))
-                status.text = "API token copied. Keep it private."
+                status.text = "API token copied (${apiToken.length} characters). Keep it private."
             }
         }
         root.addView(title)
@@ -246,7 +246,7 @@ class MainActivity : ComponentActivity() {
         copyTokenButton.isEnabled = false
         apiToken = createApiToken()
         getSharedPreferences("local_api", MODE_PRIVATE).edit().putString("token", apiToken).apply()
-        status.text = "API token regenerated. Start the localhost API and copy the new token."
+        status.text = "API token regenerated (" + apiToken.length + " characters). Start the localhost API and copy the new token."
     }
 
     private fun toggleApi() {
@@ -263,7 +263,7 @@ class MainActivity : ComponentActivity() {
                 val address = apiServer!!.start()
                 apiButton.text = "Stop localhost API"
                 copyTokenButton.isEnabled = true
-                status.text = "Private API listening on " + address + ". Copy the bearer token for your local client."
+                status.text = "Private API listening on " + address + ". Token length: " + apiToken.length + " characters. Copy the bearer token for your local client."
             } catch (error: Throwable) {
                 apiServer?.close()
                 apiServer = null
