@@ -23,11 +23,11 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.13"
-      - name: Assemble debug APK
+      - name: Assemble side-by-side debug APK
         working-directory: android-inference
         run: gradle :app:assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: universal-inference-debug
+          name: universal-inference-side-by-side
           path: android-inference/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
