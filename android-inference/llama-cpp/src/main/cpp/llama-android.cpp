@@ -2,11 +2,13 @@
 #include <jni.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <new>
 #include <limits>
 #include <iomanip>
+#include <sstream>
 #include <string>
 
 #include "common.h"
@@ -67,15 +69,12 @@ bool is_valid_utf8(const char *string) {
   return true;
 }
 
-static void log_callback(ggml_log_level level, const char *fmt, void *data) {
-  if (level == GGML_LOG_LEVEL_ERROR)
-    __android_log_print(ANDROID_LOG_ERROR, TAG, fmt, data);
-  else if (level == GGML_LOG_LEVEL_INFO)
-    __android_log_print(ANDROID_LOG_INFO, TAG, fmt, data);
-  else if (level == GGML_LOG_LEVEL_WARN)
-    __android_log_print(ANDROID_LOG_WARN, TAG, fmt, data);
-  else
-    __android_log_print(ANDROID_LOG_DEFAULT, TAG, fmt, data);
+static void log_callback(ggml_log_level level, const char *text, void *) {
+  const int priority = level == GGML_LOG_LEVEL_ERROR ? ANDROID_LOG_ERROR
+                     : level == GGML_LOG_LEVEL_WARN  ? ANDROID_LOG_WARN
+                     : level == GGML_LOG_LEVEL_INFO  ? ANDROID_LOG_INFO
+                                                     : ANDROID_LOG_DEFAULT;
+  __android_log_write(priority, TAG, text ? text : "");
 }
 
 extern "C" JNIEXPORT jlong JNICALL JNI_METHOD(load_1model)(JNIEnv *env, jobject,
