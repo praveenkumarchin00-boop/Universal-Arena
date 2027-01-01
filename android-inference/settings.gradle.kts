@@ -4,4 +4,4 @@ dependencyResolutionManagement {
     repositories { google(); mavenCentral() }
 }
 rootProject.name = "UniversalInference"
-include(":app")
+include(":app", ":llama-cpp")

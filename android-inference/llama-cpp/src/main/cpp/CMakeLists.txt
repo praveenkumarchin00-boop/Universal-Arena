@@ -1,0 +1,5 @@
+cmake_minimum_required(VERSION 3.22.1)
+project("universal-llama-android")
+add_subdirectory(../../../../external/llama.cpp/ build-llama)
+add_library(universal-llama-android SHARED llama-android.cpp)
+target_link_libraries(universal-llama-android llama common android log)

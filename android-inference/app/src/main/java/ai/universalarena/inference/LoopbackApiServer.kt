@@ -150,9 +150,9 @@ class LoopbackApiServer(private val engine: LocalModelEngine, private val apiTok
                                 JSONObject().put("error", "No model is loaded in Universal Inference"))
                             return
                         }
-                        onDiagnostic("Starting LiteRT-LM inference; waiting for model output")
+                        onDiagnostic("Starting local model inference; waiting for model output")
                         val answer = runBlocking { engine.generateIsolated(prompt) }
-                        onDiagnostic("LiteRT-LM inference completed (${answer.length} response characters)")
+                        onDiagnostic("Local model inference completed (${answer.length} response characters)")
                         val choice = JSONObject()
                             .put("index", 0)
                             .put("message", JSONObject().put("role", "assistant").put("content", answer))

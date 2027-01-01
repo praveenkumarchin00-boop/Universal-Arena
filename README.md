@@ -26,15 +26,17 @@ See [UNIVERSAL.md](UNIVERSAL.md) for Android/Termux setup and privacy details.
 
 ## Standalone Android inference app
 
-We are building a separate Android inference app so Universal-Arena does not depend on Google AI
-Edge Gallery. The first runtime target is LiteRT-LM; other runtimes such as llama.cpp can be added
-behind the same adapter interface. Edge Gallery remains optional and your existing installation
-does not need to be changed.
+Universal Inference is a separate Android app with a shared local inference interface. Current source
+includes LiteRT-LM support for `.litertlm` files and an isolated llama.cpp adapter for `.gguf`
+files (arm64-v8a). It exposes an optional authenticated OpenAI-compatible API bound only to
+127.0.0.1:8765. No cloud inference or remote fallback is used.
 
-See [android-inference/README.md](android-inference/README.md) for the Android app source, build
-instructions, model-import steps, localhost API and current validation limits. The first MVP source
-now includes a LiteRT-LM chat UI and an optional loopback API on 127.0.0.1:8765. It is not yet
-device-validated; do not configure Arena until the APK build and phone-side API test pass.
+LiteRT chat inference has been confirmed on the target phone. The GGUF adapter has compiled in
+Android CI but still requires a real GGUF model and phone-side inference test. API and Arena
+end-to-end validation remain separate release gates.
+
+See [android-inference/README.md](android-inference/README.md) for implemented features, limitations,
+build instructions and the exact validation gates.
 
 Quick smoke test (after a compatible local OpenAI-style server is running):
 

@@ -50,7 +50,7 @@ class MainActivity : ComponentActivity() {
         engine = LocalModelEngine(cacheDir)
         apiToken = getOrCreateApiToken()
         buildUi()
-        status.text = "No model loaded. Import a .litertlm model to begin."
+        status.text = "No model loaded. Import a .litertlm or .gguf model to begin."
     }
 
     private fun buildUi() {
@@ -67,7 +67,7 @@ class MainActivity : ComponentActivity() {
             setPadding(0, 12, 0, 12)
         }
         val importButton = Button(this).apply {
-            text = "Import .litertlm model"
+            text = "Import .litertlm / .gguf model"
             setOnClickListener { openModel.launch(arrayOf("*/*")) }
         }
         loadButton = Button(this).apply {
@@ -151,8 +151,8 @@ class MainActivity : ComponentActivity() {
                     val displayName = metadata?.first ?: "model.litertlm"
                     val declaredSize = metadata?.second ?: -1L
                     val safeName = displayName.substringAfterLast('/')
-                    require(safeName.endsWith(".litertlm", ignoreCase = true)) {
-                        "Selected file is not a .litertlm model. GGUF files need the llama.cpp runtime."
+                    require(safeName.endsWith(".litertlm", ignoreCase = true) || safeName.endsWith(".gguf", ignoreCase = true)) {
+                        "Unsupported model file. Choose a .litertlm or .gguf file."
                     }
                     val availableBytes = StatFs(filesDir.absolutePath).availableBytes
                     if (declaredSize > 0L) {
@@ -309,7 +309,14 @@ class MainActivity : ComponentActivity() {
                         connection.doOutput = true
                         connection.setRequestProperty("Authorization", "Bearer " + apiToken)
                         connection.setRequestProperty("Content-Type", "application/json")
-                        val body = """{"model":"Qwen3-0.6B","messages":[{"role":"user","content":"Reply with exactly: local inference works"}],"stream":false}"""
+                        val modelName = engine.modelName() ?: error("No model is loaded.")
+                        val body = org.json.JSONObject()
+                            .put("model", modelName)
+                            .put("messages", org.json.JSONArray().put(
+                                org.json.JSONObject().put("role", "user").put("content", "Reply with exactly: local inference works")
+                            ))
+                            .put("stream", false)
+                            .toString()
                         connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
                         val code = connection.responseCode
                         val stream = if (code in 200..299) connection.inputStream else connection.errorStream
