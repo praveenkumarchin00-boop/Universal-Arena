@@ -195,17 +195,22 @@ class LoopbackApiServer(private val engine: LocalModelEngine, private val apiTok
     }
 
     private fun respond(output: java.io.OutputStream, status: Int, reason: String, json: JSONObject) {
-        val bytes = json.toString().toByteArray(StandardCharsets.UTF_8)
-        val header = "HTTP/1.1 " + status + " " + reason +
+        val body = json.toString().toByteArray(StandardCharsets.UTF_8)
+        val header = ("HTTP/1.1 " + status + " " + reason +
             "\r\nContent-Type: application/json; charset=utf-8" +
-            "\r\nContent-Length: " + bytes.size +
-            "\r\nConnection: close\r\nCache-Control: no-store\r\n\r\n"
-        output.write(header.toByteArray(StandardCharsets.US_ASCII))
-        output.write(bytes)
+            "\r\nContent-Length: " + body.size +
+            "\r\nConnection: close\r\nCache-Control: no-store\r\n\r\n")
+            .toByteArray(StandardCharsets.US_ASCII)
+        // Write the complete HTTP response in one contiguous operation.
+        val packet = ByteArray(header.size + body.size)
+        System.arraycopy(header, 0, packet, 0, header.size)
+        System.arraycopy(body, 0, packet, header.size, body.size)
+        onDiagnostic("HTTP " + status + " response ready (" + packet.size + " bytes); attempting socket write")
+        output.write(packet)
+        onDiagnostic("HTTP " + status + " socket write returned; flushing response")
         output.flush()
-        onDiagnostic("HTTP $status raw socket write completed (${header.toByteArray(StandardCharsets.US_ASCII).size + bytes.size} bytes)")
+        onDiagnostic("HTTP " + status + " response flush completed (" + packet.size + " bytes)")
     }
-
     override fun close() {
         stop()
     }
