@@ -25,7 +25,7 @@ class LoopbackApiServer(
     @Volatile private var started = false
 
     @Synchronized
-    fun start(): String {
+    fun startServer(): String {
         if (started) return "http://127.0.0.1:$PORT/v1"
         try {
             start(SOCKET_READ_TIMEOUT, false)
@@ -144,7 +144,7 @@ class LoopbackApiServer(
     }
 
     private fun jsonResponse(status: Response.IStatus, json: JSONObject): Response {
-        return newFixedLengthResponse(status, MIME_JSON, json.toString()).apply {
+        return newFixedLengthResponse(status, "application/json", json.toString()).apply {
             addHeader("Cache-Control", "no-store")
             addHeader("Connection", "close")
         }
