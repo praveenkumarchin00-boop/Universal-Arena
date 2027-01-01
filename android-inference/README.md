@@ -1,4 +1,4 @@
-# Universal Inference — Android
+# Universal Inference - Android
 
 Standalone on-device inference app for Universal-Arena. It does not require Google AI Edge Gallery, a cloud account, or a remote inference service.
 
