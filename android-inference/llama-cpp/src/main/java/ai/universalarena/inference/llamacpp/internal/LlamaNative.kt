@@ -79,11 +79,14 @@ internal class LlamaNative : Closeable {
         if (model != 0L) { free_model(model); model = 0L }
     }
 
+    /**
+     * The owning LocalModelEngine invokes close() on its serialized owner
+     * dispatcher. Do not runBlocking(dispatcher) here: doing so from that
+     * single-thread executor would deadlock while waiting for itself.
+     */
     override fun close() {
-        kotlinx.coroutines.runBlocking(dispatcher) {
-            releaseHandles()
-            if (initialized) { backend_free(); initialized = false }
-        }
+        releaseHandles()
+        if (initialized) { backend_free(); initialized = false }
         (dispatcher as? Closeable)?.close()
     }
 
