@@ -28,7 +28,7 @@ internal class LlamaNative : Closeable {
     private external fun backend_init(numa: Boolean)
     private external fun backend_free()
     private external fun new_batch(nTokens: Int, embd: Int, nSeqMax: Int): Long
-    private external fun free_batch(batch: Long)
+    private external fun free_batch(batch: Long, nTokens: Int)
     private external fun new_sampler(topK: Int, topP: Float, temp: Float): Long
     private external fun free_sampler(sampler: Long)
     private external fun completion_init(context: Long, batch: Long, text: String, formatChat: Boolean, nLen: Int, promptTokenSize: IntArray): Int
@@ -74,7 +74,7 @@ internal class LlamaNative : Closeable {
 
     private fun releaseHandles() {
         if (sampler != 0L) { free_sampler(sampler); sampler = 0L }
-        if (batch != 0L) { free_batch(batch); batch = 0L }
+        if (batch != 0L) { free_batch(batch, 4096); batch = 0L }
         if (context != 0L) { free_context(context); context = 0L }
         if (model != 0L) { free_model(model); model = 0L }
     }
