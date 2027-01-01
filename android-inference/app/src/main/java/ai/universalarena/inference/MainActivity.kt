@@ -35,6 +35,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var sendButton: Button
     private lateinit var apiButton: Button
     private lateinit var copyTokenButton: Button
+    private lateinit var regenerateTokenButton: Button
     private lateinit var apiToken: String
 
     private val openModel = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
@@ -117,6 +118,11 @@ class MainActivity : ComponentActivity() {
         root.addView(sendButton)
         root.addView(apiButton)
         root.addView(copyTokenButton)
+        regenerateTokenButton = Button(this).apply {
+            text = "Regenerate API token"
+            setOnClickListener { regenerateApiToken() }
+        }
+        root.addView(regenerateTokenButton)
         setContentView(root)
     }
 
@@ -189,6 +195,7 @@ class MainActivity : ComponentActivity() {
             try {
                 engine.unload()
                 status.text = "Model unloaded. Model memory has been released."
+                loadButton.isEnabled = selectedModel?.exists() == true
             } catch (error: Throwable) {
                 status.text = "Unload failed: " + (error.message ?: "unknown error")
                 unloadButton.isEnabled = true
@@ -216,16 +223,30 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun createApiToken(): String {
+        val bytes = ByteArray(32)
+        SecureRandom().nextBytes(bytes)
+        return bytes.joinToString("") { value ->
+            (value.toInt() and 0xff).toString(16).padStart(2, '0')
+        }
+    }
+
     private fun getOrCreateApiToken(): String {
         val preferences = getSharedPreferences("local_api", MODE_PRIVATE)
         preferences.getString("token", null)?.let { return it }
-        val bytes = ByteArray(32)
-        SecureRandom().nextBytes(bytes)
-        val token = bytes.joinToString("") { value ->
-            (value.toInt() and 0xff).toString(16).padStart(2, '0')
-        }
+        val token = createApiToken()
         preferences.edit().putString("token", token).apply()
         return token
+    }
+
+    private fun regenerateApiToken() {
+        apiServer?.close()
+        apiServer = null
+        apiButton.text = "Start localhost API"
+        copyTokenButton.isEnabled = false
+        apiToken = createApiToken()
+        getSharedPreferences("local_api", MODE_PRIVATE).edit().putString("token", apiToken).apply()
+        status.text = "API token regenerated. Start the localhost API and copy the new token."
     }
 
     private fun toggleApi() {
