@@ -83,6 +83,7 @@ class LoopbackApiServer(private val engine: LocalModelEngine, private val apiTok
                         suppliedToken.toByteArray(StandardCharsets.UTF_8),
                         apiToken.toByteArray(StandardCharsets.UTF_8)
                     )
+                    onDiagnostic("Bearer token received: ${suppliedToken.length} characters; expected ${apiToken.length}; match=$validToken")
                     if (!validToken) {
                         respond(output, 401, "Unauthorized", JSONObject().put("error", "Missing or invalid local API token"))
                         return
