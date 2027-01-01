@@ -414,19 +414,27 @@ extern "C" JNIEXPORT jint JNICALL JNI_METHOD(completion_1init)(
 #endif
   common_batch_clear(*batch);
 
-  // evaluate the initial prompt
+  if (tokens_list.empty()) {
+    env->ReleaseStringUTFChars(jtext, text);
+    env->ThrowNew(env->FindClass("java/lang/IllegalArgumentException"),
+                  "Prompt did not produce any tokens.");
+    return 0;
+  }
+
+  // Evaluate the initial prompt. Logits are required for its final token.
   for (auto i = 0; i < tokens_list.size(); i++) {
     common_batch_add(*batch, tokens_list[i], i, {0}, false);
   }
-
-  // llama_decode will output logits only for the last token of the prompt
   batch->logits[batch->n_tokens - 1] = true;
 
-  if (llama_decode(context, *batch) != 0) {
-    LOGe("llama_decode() failed");
-  }
-
+  const auto decode_result = llama_decode(context, *batch);
   env->ReleaseStringUTFChars(jtext, text);
+  if (decode_result != 0) {
+    LOGe("llama_decode() failed during prompt evaluation: %d", decode_result);
+    env->ThrowNew(env->FindClass("java/lang/IllegalStateException"),
+                  "llama.cpp could not evaluate the prompt.");
+    return 0;
+  }
 
   return batch->n_tokens;
 }
@@ -482,8 +490,12 @@ extern "C" JNIEXPORT jstring JNICALL JNI_METHOD(completion_1loop)(
 
   env->CallVoidMethod(intvar_ncur, la_int_var_inc);
 
-  if (llama_decode(context, *batch) != 0) {
-    LOGe("llama_decode() returned null");
+  const auto decode_result = llama_decode(context, *batch);
+  if (decode_result != 0) {
+    LOGe("llama_decode() failed during token generation: %d", decode_result);
+    env->ThrowNew(env->FindClass("java/lang/IllegalStateException"),
+                  "llama.cpp failed while generating the next token.");
+    return nullptr;
   }
 
   return new_token;
