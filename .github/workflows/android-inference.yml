@@ -1,7 +1,7 @@
 name: Android inference app
 on:
   push:
-    branches: [feat/android-inference-engine]
+    branches: [feat/android-inference-engine, feat/gguf-llama-cpp-import]
     paths: ["android-inference/**", ".github/workflows/android-inference.yml"]
   pull_request:
     paths: ["android-inference/**", ".github/workflows/android-inference.yml"]
@@ -16,6 +16,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: recursive
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
