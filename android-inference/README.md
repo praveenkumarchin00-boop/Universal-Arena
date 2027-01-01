@@ -1,6 +1,10 @@
 # Universal Inference - Android MVP
 
-This is the first standalone Android inference app. It does not depend on Google AI Edge Gallery.
+This is the standalone Android inference app. It does not depend on Google AI Edge Gallery.
+
+## Side-by-side installation safety
+
+The side-by-side build uses application ID `ai.universalarena.inference.next`. It installs as a separate Android app and does not replace the earlier `ai.universalarena.inference` installation. Keep the original app installed until the new app has been tested. Android app-private model files and API tokens are not shared between the two apps; import the compatible model file again into the new app.
 
 ## Implemented in source
 
@@ -15,6 +19,7 @@ This is the first standalone Android inference app. It does not depend on Google
   - GET /v1/models
   - POST /v1/chat/completions with stream=false
 - API binds explicitly to 127.0.0.1:8765, never 0.0.0.0. All /v1 endpoints require a random 256-bit bearer token generated and stored locally by the app.
+- Regenerate API token control to invalidate a previously exposed token.
 - No telemetry, cloud inference, sign-in, or remote fallback.
 
 ## Build
@@ -25,33 +30,18 @@ The GitHub Actions workflow assembles the debug APK with JDK 17 and Gradle 8.13:
 gradle :app:assembleDebug
 ```
 
-Run from this directory. The APK is a downloadable CI artifact only after a successful workflow run.
+Run from this directory. The APK is a downloadable CI artifact only after a successful workflow run. The artifact is named `universal-inference-side-by-side`.
 
 ## Use
 
-1. Install the debug APK on an Android API 24+ device.
+1. Install the side-by-side debug APK; do not uninstall the original app.
 2. Obtain a compatible .litertlm model file from a trusted source. A starter smoke-test option is [Qwen3-0.6B.litertlm](https://huggingface.co/litert-community/Qwen3-0.6B/blob/main/Qwen3-0.6B.litertlm), approximately 614 MB. The model is not bundled in the APK.
-3. Tap Import .litertlm model and select the model file.
+3. In the new app, tap Import .litertlm model and select the model file. The new app has separate private storage; the old app's imported copy is not automatically shared.
 4. Tap Load model (CPU). The first load can take several seconds and requires enough free RAM.
 5. Test a short prompt in local chat.
-6. Tap Start localhost API only when a local client needs access.
-7. Tap Copy API token and paste it into the api_key field in config.universal-inference.example.json (then save as config.json). Keep this token private.
+6. Tap Regenerate API token once, then Start localhost API only when a local client needs access.
+7. Tap Copy API token and keep it private.
 8. Use base URL http://127.0.0.1:8765/v1. The /health endpoint is unauthenticated; /v1/models and /v1/chat/completions require the bearer token.
-
-Connection checks:
-
-```sh
-curl http://127.0.0.1:8765/health
-curl http://127.0.0.1:8765/v1/models
-```
-
-Chat completion:
-
-```sh
-curl http://127.0.0.1:8765/v1/chat/completions \
-  -H 'Content-Type: application/json' \
-  -d '{"model":"local-model","messages":[{"role":"user","content":"Say hello"}],"stream":false}'
-```
 
 ## Current limitations - not production-ready yet
 
