@@ -18,6 +18,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
 import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 import java.security.SecureRandom
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -36,6 +38,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var apiButton: Button
     private lateinit var copyTokenButton: Button
     private lateinit var regenerateTokenButton: Button
+    private lateinit var apiTestButton: Button
     private lateinit var apiToken: String
 
     private val openModel = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
@@ -118,6 +121,12 @@ class MainActivity : ComponentActivity() {
         root.addView(sendButton)
         root.addView(apiButton)
         root.addView(copyTokenButton)
+        apiTestButton = Button(this).apply {
+            text = "Test local API (no token copying)"
+            isEnabled = false
+            setOnClickListener { runApiSelfTest() }
+        }
+        root.addView(apiTestButton)
         regenerateTokenButton = Button(this).apply {
             text = "Regenerate API token"
             setOnClickListener { regenerateApiToken() }
@@ -244,6 +253,7 @@ class MainActivity : ComponentActivity() {
         apiServer = null
         apiButton.text = "Start localhost API"
         copyTokenButton.isEnabled = false
+        apiTestButton.isEnabled = false
         apiToken = createApiToken()
         getSharedPreferences("local_api", MODE_PRIVATE).edit().putString("token", apiToken).apply()
         status.text = "API token regenerated (" + apiToken.length + " characters). Start the localhost API and copy the new token."
@@ -263,6 +273,7 @@ class MainActivity : ComponentActivity() {
                 val address = apiServer!!.start()
                 apiButton.text = "Stop localhost API"
                 copyTokenButton.isEnabled = true
+                apiTestButton.isEnabled = true
                 status.text = "Private API listening on " + address + ". Token length: " + apiToken.length + " characters. Copy the bearer token for your local client."
             } catch (error: Throwable) {
                 apiServer?.close()
@@ -274,7 +285,46 @@ class MainActivity : ComponentActivity() {
             apiServer = null
             apiButton.text = "Start localhost API"
             copyTokenButton.isEnabled = false
+            apiTestButton.isEnabled = false
             status.text = "Local API stopped."
+        }
+    }
+
+
+    /**
+     * Exercises the same localhost HTTP endpoint as an external client, but
+     * keeps the bearer token inside the app. No clipboard or Termux needed.
+     */
+    private fun runApiSelfTest() {
+        apiTestButton.isEnabled = false
+        status.text = "Running in-app API test. This may take up to two minutes..."
+        lifecycleScope.launch {
+            try {
+                val result = withContext(Dispatchers.IO) {
+                    val connection = (URL("http://127.0.0.1:8765/v1/chat/completions").openConnection() as HttpURLConnection)
+                    try {
+                        connection.requestMethod = "POST"
+                        connection.connectTimeout = 10_000
+                        connection.readTimeout = 120_000
+                        connection.doOutput = true
+                        connection.setRequestProperty("Authorization", "Bearer " + apiToken)
+                        connection.setRequestProperty("Content-Type", "application/json")
+                        val body = """{"model":"Qwen3-0.6B","messages":[{"role":"user","content":"Reply with exactly: local inference works"}],"stream":false}"""
+                        connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+                        val code = connection.responseCode
+                        val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+                        val response = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                        "HTTP $code\\n$response"
+                    } finally {
+                        connection.disconnect()
+                    }
+                }
+                status.text = "In-app API test finished:\\n" + result
+            } catch (error: Throwable) {
+                status.text = "In-app API test failed: " + (error.message ?: error.javaClass.simpleName)
+            } finally {
+                apiTestButton.isEnabled = apiServer != null
+            }
         }
     }
 
