@@ -282,10 +282,14 @@ class MainActivity : ComponentActivity() {
     private fun resumeArenaRun() {
         val saved = arenaStore.latest() ?: return
         if (!saved.resumable) { resumeArenaButton.isEnabled = false; return }
-        if (!engine.isLoaded()) { status.text = "Load a local model before resuming."; return }
-        startArena(saved.task, saved.completedStages)
+        lifecycleScope.launch {
+            if (!engine.isLoaded()) {
+                status.text = "Load a local model before resuming."
+            } else {
+                startArena(saved.task, saved.completedStages)
+            }
+        }
     }
-
     private fun startArena(task: String, completedStages: Map<String, String>) {
         arenaButton.isEnabled = false
         resumeArenaButton.isEnabled = false
