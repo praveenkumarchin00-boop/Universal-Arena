@@ -78,6 +78,17 @@ class ArenaCoordinatorTest {
     }
 
     @Test
+    fun resumesFromSavedStagesWithoutRepeatingThem() = runBlocking {
+        val prompts = mutableListOf<String>()
+        val saved = mapOf("PLANNER" to "saved-plan", "SOLVER" to "saved-candidate")
+        val coordinator = ArenaCoordinator(generate = { prompt -> prompts += prompt; "new-stage" })
+        val result = coordinator.run("Resume this task", saved)
+        assertEquals(3, prompts.size)
+        assertTrue(prompts[0].contains("RED-TEAM REVIEWER"))
+        assertEquals("saved-plan", result.plan)
+        assertEquals("saved-candidate", result.candidate)
+    }
+    @Test
     fun reportsStageTimeoutAsAnErrorRatherThanUserCancellation() = runBlocking {
         val coordinator = ArenaCoordinator(
             generate = {
