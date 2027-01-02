@@ -59,4 +59,39 @@ class ArenaCoordinatorTest {
             assertEquals(1, calls)
         }
     }
+
+    @Test
+    fun keepsEveryStagePromptWithinConfiguredLimit() = runBlocking {
+        val prompts = mutableListOf<String>()
+        val coordinator = ArenaCoordinator(
+            generate = { prompt ->
+                prompts += prompt
+                "ok"
+            },
+            maxPromptChars = 1_024,
+        )
+
+        coordinator.run("x".repeat(20_000))
+
+        assertEquals(5, prompts.size)
+        assertTrue(prompts.all { it.length <= 1_024 })
+    }
+
+    @Test
+    fun reportsStageTimeoutAsAnErrorRatherThanUserCancellation() = runBlocking {
+        val coordinator = ArenaCoordinator(
+            generate = {
+                delay(100)
+                "too late"
+            },
+            stageTimeoutMs = 5,
+        )
+
+        try {
+            coordinator.run("Test timeout")
+            throw AssertionError("Expected stage timeout")
+        } catch (expected: ArenaStageTimeoutException) {
+            assertTrue(expected.message.orEmpty().contains("PLANNER"))
+        }
+    }
 }
