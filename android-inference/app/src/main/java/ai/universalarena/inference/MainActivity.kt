@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.os.StatFs
 import android.view.Gravity
 import android.view.ViewGroup
+import android.app.AlertDialog
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -44,6 +45,8 @@ class MainActivity : ComponentActivity() {
     private lateinit var arenaButton: Button
     private lateinit var cancelArenaButton: Button
     private var arenaJob: Job? = null
+    private lateinit var modelRegistry: ArenaModelRegistry
+    private lateinit var roleModelsButton: Button
     private lateinit var arenaStore: ArenaSessionStore
     private lateinit var resumeArenaButton: Button
     private lateinit var apiToken: String
@@ -56,6 +59,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         engine = LocalModelEngine(cacheDir)
         arenaStore = ArenaSessionStore(this)
+        modelRegistry = ArenaModelRegistry(this)
         apiToken = getOrCreateApiToken()
         buildUi()
         status.text = "No model loaded. Import a .litertlm model to begin."
@@ -123,6 +127,11 @@ class MainActivity : ComponentActivity() {
         root.addView(importButton)
         root.addView(loadButton)
         root.addView(unloadButton)
+        roleModelsButton = Button(this).apply {
+            text = "Configure Arena role models"
+            setOnClickListener { showRoleModelManager() }
+        }
+        root.addView(roleModelsButton)
         root.addView(scroll, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
         ))
@@ -201,6 +210,8 @@ class MainActivity : ComponentActivity() {
                     destination
                 }
                 selectedModel = file
+                val registered = modelRegistry.register(file)
+                if (modelRegistry.roleAssignments().isEmpty()) modelRegistry.assignAll(registered.id)
                 status.text = "Imported model (" + (file.length() / (1024 * 1024)) + " MB). Tap Load model."
                 loadButton.isEnabled = true
             } catch (error: CancellationException) {
@@ -298,7 +309,20 @@ class MainActivity : ComponentActivity() {
         arenaJob = lifecycleScope.launch {
             val stages = completedStages.toMutableMap()
             try {
-                val result = ArenaCoordinator(generate = { stagePrompt -> engine.generateIsolated(stagePrompt) })
+                val result = ArenaCoordinator(
+                    generate = { stagePrompt -> engine.generateIsolated(stagePrompt) },
+                    generateForRole = { roleName, stagePrompt ->
+                        val role = ArenaModelRegistry.Role.valueOf(roleName.replace(" ", "_").replace("-", "_").uppercase())
+                        val configured = modelRegistry.modelFor(role)
+                        val file = configured?.let { File(it.path) } ?: selectedModel
+                            ?: error("No local model is assigned to Arena role " + roleName)
+                        require(file.extension.equals("litertlm", ignoreCase = true)) {
+                            "Current Android runtime supports .litertlm only; " + file.name + " cannot be loaded."
+                        }
+                        engine.load(file)
+                        engine.generateIsolated(stagePrompt)
+                    }
+                )
                     .run(task, completedStages, onStageCompleted = { role, output ->
                         stages[role] = output
                         arenaStore.checkpoint(task, stages)
@@ -321,6 +345,37 @@ class MainActivity : ComponentActivity() {
                 sendButton.isEnabled = engine.isLoaded()
             }
         }
+    }
+    private fun showRoleModelManager() {
+        val models = modelRegistry.models()
+        if (models.isEmpty()) {
+            status.text = "Import a local model first. Current Android runtime executes .litertlm only."
+            return
+        }
+        val roles = ArenaModelRegistry.Role.values()
+        AlertDialog.Builder(this)
+            .setTitle("Choose an Arena role")
+            .setItems(roles.map { it.name.replace('_', ' ') }.toTypedArray()) { _, roleIndex ->
+                val role = roles[roleIndex]
+                val options = models.map { model ->
+                    model.name + " — " + model.format.name + if (model.supportedByCurrentRuntime) " (supported)" else " (not supported yet)"
+                }.toTypedArray()
+                AlertDialog.Builder(this)
+                    .setTitle("Model for " + role.name.replace('_', ' '))
+                    .setItems(options) { _, modelIndex ->
+                        val model = models[modelIndex]
+                        if (!model.supportedByCurrentRuntime) {
+                            status.text = model.format.name + " is registered but not executable in this build."
+                        } else {
+                            modelRegistry.assign(role, model.id)
+                            status.text = "Assigned " + model.name + " to " + role.name.replace('_', ' ') + ". Models load sequentially."
+                        }
+                    }
+                    .setNegativeButton("Cancel", null)
+                    .show()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
     private fun createApiToken(): String {
         val bytes = ByteArray(32)
