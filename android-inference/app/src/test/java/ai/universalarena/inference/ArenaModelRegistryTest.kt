@@ -8,22 +8,25 @@ import org.junit.Test
 
 class ArenaModelRegistryTest {
     @Test
-    fun registersModelsAndPersistsRoleAssignments() {
+    fun registersMultipleModelsAndPersistsDifferentRoleAssignments() {
         val root = createTempDir(prefix = "arena-models-")
         try {
-            val modelFile = File(root, "solver.litertlm").apply { writeText("model") }
+            val plannerFile = File(root, "planner.litertlm").apply { writeText("planner") }
+            val solverFile = File(root, "solver.litertlm").apply { writeText("solver") }
             val registryFile = File(root, "registry.json")
             val registry = ArenaModelRegistry(root, registryFile)
-            val model = registry.register(modelFile)
-            registry.assign(ArenaModelRegistry.Role.SOLVER, model.id)
+            val planner = registry.register(plannerFile)
+            val solver = registry.register(solverFile)
+            registry.assign(ArenaModelRegistry.Role.PLANNER, planner.id)
+            registry.assign(ArenaModelRegistry.Role.SOLVER, solver.id)
 
             val restored = ArenaModelRegistry(root, registryFile)
-            assertEquals(1, restored.models().size)
-            assertEquals(model.id, restored.modelFor(ArenaModelRegistry.Role.SOLVER)?.id)
-            assertTrue(restored.models().single().supportedByCurrentRuntime)
+            assertEquals(2, restored.models().size)
+            assertEquals(planner.id, restored.modelFor(ArenaModelRegistry.Role.PLANNER)?.id)
+            assertEquals(solver.id, restored.modelFor(ArenaModelRegistry.Role.SOLVER)?.id)
+            assertTrue(restored.models().all { it.supportedByCurrentRuntime })
         } finally { root.deleteRecursively() }
     }
-
     @Test
     fun recordsUnsupportedFormatsWithoutClaimingRuntimeSupport() {
         val root = createTempDir(prefix = "arena-models-")
