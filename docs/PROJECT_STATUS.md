@@ -106,8 +106,9 @@ The integration branch now includes a first-pass GGUF/llama.cpp adapter, selecti
 - Android workflow run: `53285509162`
 - URL: https://github.com/praveenkumarchin00-boop/Universal-Arena/actions/runs/53285509162
 - Trigger commit: `c8783d0794d86813f15a41e4cafb654e290ba239`
-- Latest observed state at this update: **in progress**, checkout/submodule step still running.
-- No build or test result is claimed yet.
+- Final result: **failure before Gradle or project tests ran**. Recursive submodule checkout succeeded, including the pinned llama.cpp and OpenWeights trees. The failure was in `android-actions/setup-android@v3`: its default package list requested the obsolete SDK package `tools`, which `sdkmanager` no longer provides.
+- CI fix committed as `063fcd22c5d0607895e26d57635cec902254e101`: explicitly restrict the setup action package list to `platform-tools`.
+- The corrected workflow has been committed; a fresh successful build/test run is still pending. No Android build or test result is claimed for the GGUF integration yet.
 
 ### Remaining GGUF validation
 
