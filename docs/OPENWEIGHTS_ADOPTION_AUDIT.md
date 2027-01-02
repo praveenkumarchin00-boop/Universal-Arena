@@ -185,7 +185,7 @@ Do not replace the tournament with a vague “ask a few agents and merge their a
 
 ## 8. Implementation sequence and acceptance gates
 
-### Gate 0 — Upstream baseline
+### Gate 0 - Upstream baseline
 - Pin an exact OpenWeights commit.
 - Build unmodified debug APK using documented toolchain.
 - Install and test on target Android device.
@@ -194,14 +194,14 @@ Do not replace the tournament with a vague “ask a few agents and merge their a
 
 **Pass condition:** repeatable build and physical-device smoke test. No custom code yet.
 
-### Gate 1 — Adopted app and identity
+### Gate 1 - Adopted app and identity
 - Fork/copy OpenWeights under user's repository ownership; preserve Apache-2.0 notices and third-party notices.
 - Add Universal-Arena branding and app identity only after checking application ID/release implications.
 - Keep upstream changes isolated and documented.
 
 **Pass condition:** branded debug APK builds and retains baseline model/chat functionality.
 
-### Gate 2 — Arena in-process vertical slice
+### Gate 2 - Arena in-process vertical slice
 - Implement a Kotlin Arena job runner using existing InferenceEngine.
 - Start with 2 competitors and one model.
 - Preserve bracket state schema, prompts and rubric.
@@ -210,7 +210,7 @@ Do not replace the tournament with a vague “ask a few agents and merge their a
 
 **Pass condition:** complete two-competitor run on phone, without Termux or localhost API, with outputs and scores matching Python runner on deterministic fixtures.
 
-### Gate 3 — Model registry and routing
+### Gate 3 - Model registry and routing
 - Add per-model metadata and compatibility checks.
 - Add model roles: general, planner, researcher, coder, critic, reviewer, judge.
 - Add capability scores based on reproducible local evaluations (tool-use, instruction following, reasoning, coding, context, vision/audio where relevant).
@@ -219,14 +219,14 @@ Do not replace the tournament with a vague “ask a few agents and merge their a
 
 **Pass condition:** app selects only compatible models, explains selection, and safely switches models without retaining stale weights.
 
-### Gate 4 — LiteRT-LM adapter
+### Gate 4 - LiteRT-LM adapter
 - Port existing Universal-Arena LiteRT-LM code behind common interface.
 - Validate cancellation, stop reasons, token accounting, fresh conversation isolation, context limits, tool-call parsing and memory release.
 - Do not advertise it as a complete runtime until it passes the same engine contract tests.
 
 **Pass condition:** LiteRT-LM can be selected by the same registry/router and participate in Arena without a separate app or localhost server.
 
-### Gate 5 — Quality, privacy and production
+### Gate 5 - Quality, privacy and production
 - Add adversarial tests for malformed outputs, repeated tool calls, low memory, thermal throttling, process death, storage exhaustion and corrupted models.
 - Enforce explicit local-only mode and explicit consent for every network-facing tool.
 - Add model download provenance/checksum and clear license notices.
