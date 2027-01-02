@@ -1,6 +1,7 @@
 package ai.universalarena.inference
 
 import android.net.Uri
+import android.app.ActivityManager
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -335,10 +336,28 @@ class MainActivity : ComponentActivity() {
                     generateForRole = { roleName, stagePrompt ->
                         val role = ArenaModelRegistry.Role.valueOf(roleName.replace(" ", "_").replace("-", "_").uppercase())
                         val configured = modelRegistry.modelFor(role)
-                        val file = configured?.let { File(it.path) }
-                            ?: selectedModel
-                            ?: modelRegistry.models().firstOrNull { it.supportedByCurrentRuntime }?.let { File(it.path) }
-                            ?: error("No supported local model is available for Arena role " + roleName)
+                        val inventory = modelRegistry.models()
+                        val activityManager = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+                        val memoryInfo = ActivityManager.MemoryInfo()
+                        activityManager.getMemoryInfo(memoryInfo)
+                        val preferredId = configured?.id ?: selectedModel?.let { selected ->
+                            inventory.firstOrNull { it.path == selected.absolutePath }?.id
+                        }
+                        val fit = DeviceModelFitPolicy.choose(
+                            inventory.map { model ->
+                                DeviceModelFitPolicy.Candidate(
+                                    model.id, model.sizeBytes, model.supportedByCurrentRuntime
+                                )
+                            },
+                            preferredId,
+                            memoryInfo.availMem
+                        ) ?: error(
+                            "No registered model passes the conservative memory-fit check. " +
+                                "Close other apps or import a smaller supported model."
+                        )
+                        val selected = inventory.firstOrNull { it.id == fit.candidateId }
+                            ?: error("The selected model disappeared from the local registry.")
+                        val file = File(selected.path)
                         require(file.extension.equals("litertlm", ignoreCase = true)) {
                             "Current Android runtime supports .litertlm only; " + file.name + " cannot be loaded."
                         }
