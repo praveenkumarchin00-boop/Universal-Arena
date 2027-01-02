@@ -33,12 +33,13 @@ class ArenaCoordinator(
         require(stageTimeoutMs > 0) { "stageTimeoutMs must be positive." }
     }
 
-    suspend fun run(task: String, completedStages: Map<String, String> = emptyMap(), onStageCompleted: (suspend (String, String) -> Unit)? = null): Result {
+    suspend fun run(task: String, completedStages: Map<String, String> = emptyMap(), onStageCompleted: (suspend (String, String) -> Unit)? = null, onStageStarted: (suspend (String) -> Unit)? = null): Result {
         require(task.isNotBlank()) { "Arena task cannot be empty." }
         val safeTask = task.trim().take(maxStageChars)
 
         suspend fun checkpointed(role: String, instruction: String, input: String): String {
             completedStages[role]?.takeIf { it.isNotBlank() }?.let { return it }
+            onStageStarted?.invoke(role)
             val output = stage(role, instruction, input)
             onStageCompleted?.invoke(role, output)
             return output
