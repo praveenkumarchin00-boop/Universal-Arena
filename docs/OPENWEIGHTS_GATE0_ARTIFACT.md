@@ -1,4 +1,4 @@
-# OpenWeights Gate 0 — upstream CI artifact verification
+# OpenWeights Gate 0 - upstream CI artifact verification
 
 Date checked: 2027-01-02
 
