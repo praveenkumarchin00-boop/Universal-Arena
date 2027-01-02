@@ -189,25 +189,44 @@ class MainActivity : ComponentActivity() {
                     }
                     val displayName = metadata?.first ?: "model.litertlm"
                     val declaredSize = metadata?.second ?: -1L
-                    val safeName = displayName.substringAfterLast('/')
+                    val safeName = displayName.substringAfterLast('/').substringAfterLast('\\\\')
+                        .replace(Regex("[\\\\p{Cntrl}]"), "_").trim().take(120)
+                    require(safeName.isNotBlank() && safeName != "." && safeName != "..") {
+                        "Selected model has an invalid filename."
+                    }
                     require(safeName.endsWith(".litertlm", ignoreCase = true)) {
                         "Selected file is not a .litertlm model. GGUF files need the llama.cpp runtime."
                     }
-                    val availableBytes = StatFs(filesDir.absolutePath).availableBytes
-                    if (declaredSize > 0L) {
-                        require(availableBytes > declaredSize + 100L * 1024L * 1024L) {
-                            "Not enough free storage to import this model safely. Free up space and retry."
-                        }
+                    val reserveBytes = 100L * 1024L * 1024L
+                    val maxCopyBytes = (StatFs(filesDir.absolutePath).availableBytes - reserveBytes).coerceAtLeast(0L)
+                    require(maxCopyBytes > 0L && (declaredSize < 0L || declaredSize <= maxCopyBytes)) {
+                        "Not enough free storage to import this model safely. Free up space and retry."
                     }
                     val destination = File(filesDir, System.currentTimeMillis().toString() + "-" + safeName)
                     val temporary = File(filesDir, destination.name + ".importing")
-                    contentResolver.openInputStream(uri).use { input ->
-                        requireNotNull(input) { "Could not open selected file." }
-                        temporary.outputStream().use { output -> input.copyTo(output) }
+                    try {
+                        contentResolver.openInputStream(uri).use { input ->
+                            requireNotNull(input) { "Could not open selected file." }
+                            temporary.outputStream().buffered().use { output ->
+                                val buffer = ByteArray(64 * 1024)
+                                var copied = 0L
+                                while (true) {
+                                    val count = input.read(buffer)
+                                    if (count < 0) break
+                                    copied += count
+                                    require(copied <= maxCopyBytes) {
+                                        "Model exceeded available safe storage during import."
+                                    }
+                                    output.write(buffer, 0, count)
+                                }
+                            }
+                        }
+                        require(temporary.length() > 0L) { "The selected file is empty." }
+                        check(temporary.renameTo(destination)) { "Could not finalize imported model file." }
+                        destination
+                    } finally {
+                        if (temporary.exists()) temporary.delete()
                     }
-                    require(temporary.length() > 0L) { "The selected file is empty." }
-                    check(temporary.renameTo(destination)) { "Could not finalize imported model file." }
-                    destination
                 }
                 selectedModel = file
                 val registered = modelRegistry.register(file)
