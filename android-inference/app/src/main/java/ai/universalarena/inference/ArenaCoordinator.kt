@@ -8,7 +8,7 @@ import kotlinx.coroutines.withTimeout
  *
  * Each stage is an isolated conversation. The engine is called sequentially,
  * so this coordinator never attempts to keep several large models in RAM.
- * A future multi-model registry can supply a different engine per role.
+ * An optional role-aware generator can switch models between stages; calls remain sequential.
  */
 class ArenaStageTimeoutException(role: String, timeoutMs: Long) :
     RuntimeException("Arena $role stage exceeded its ${timeoutMs}ms time limit.")
@@ -34,7 +34,12 @@ class ArenaCoordinator(
         require(stageTimeoutMs > 0) { "stageTimeoutMs must be positive." }
     }
 
-    suspend fun run(task: String, completedStages: Map<String, String> = emptyMap(), onStageCompleted: (suspend (String, String) -> Unit)? = null, onStageStarted: (suspend (String) -> Unit)? = null): Result {
+    suspend fun run(
+        task: String,
+        completedStages: Map<String, String> = emptyMap(),
+        onStageCompleted: (suspend (String, String) -> Unit)? = null,
+        onStageStarted: (suspend (String) -> Unit)? = null,
+    ): Result {
         require(task.isNotBlank()) { "Arena task cannot be empty." }
         val safeTask = task.trim().take(maxStageChars)
 
