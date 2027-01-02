@@ -359,14 +359,14 @@ class MainActivity : ComponentActivity() {
         val roles = ArenaModelRegistry.Role.values()
         val roleChoices = listOf("ALL ROLES (same model)") + roles.map { role ->
             val assigned = modelRegistry.modelFor(role)?.name ?: "unassigned"
-            role.name.replace('_', ' ') + " — " + assigned
+            role.name.replace('_', ' ') + " - " + assigned
         }
         AlertDialog.Builder(this)
             .setTitle("Configure Arena model routing")
             .setItems(roleChoices.toTypedArray()) { _, choiceIndex ->
                 val selectedRole = if (choiceIndex == 0) null else roles[choiceIndex - 1]
                 val options = models.map { model ->
-                    model.name + " — " + model.format.name +
+                    model.name + " - " + model.format.name +
                         if (model.supportedByCurrentRuntime) " (supported)" else " (not supported yet)"
                 }.toTypedArray()
                 AlertDialog.Builder(this)
