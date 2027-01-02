@@ -44,6 +44,8 @@ class MainActivity : ComponentActivity() {
     private lateinit var arenaButton: Button
     private lateinit var cancelArenaButton: Button
     private var arenaJob: Job? = null
+    private lateinit var arenaStore: ArenaSessionStore
+    private lateinit var resumeArenaButton: Button
     private lateinit var apiToken: String
 
     private val openModel = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
@@ -53,9 +55,11 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         engine = LocalModelEngine(cacheDir)
+        arenaStore = ArenaSessionStore(this)
         apiToken = getOrCreateApiToken()
         buildUi()
         status.text = "No model loaded. Import a .litertlm model to begin."
+        resumeArenaButton.isEnabled = arenaStore.latest()?.resumable == true
     }
 
     private fun buildUi() {
@@ -130,6 +134,12 @@ class MainActivity : ComponentActivity() {
             setOnClickListener { runArenaReview() }
         }
         root.addView(arenaButton)
+        resumeArenaButton = Button(this).apply {
+            text = "Resume last Arena run"
+            isEnabled = false
+            setOnClickListener { resumeArenaRun() }
+        }
+        root.addView(resumeArenaButton)
         cancelArenaButton = Button(this).apply {
             text = "Cancel Arena run"
             isEnabled = false
@@ -264,35 +274,48 @@ class MainActivity : ComponentActivity() {
 
     private fun runArenaReview() {
         val task = prompt.text.toString().trim()
-        if (task.isEmpty()) {
-            status.text = "Enter a task in the prompt box before starting Arena."
-            return
-        }
+        if (task.isEmpty()) { status.text = "Enter a task in the prompt box before starting Arena."; return }
+        arenaStore.begin(task)
+        startArena(task, emptyMap())
+    }
+
+    private fun resumeArenaRun() {
+        val saved = arenaStore.latest() ?: return
+        if (!saved.resumable) { resumeArenaButton.isEnabled = false; return }
+        if (!engine.isLoaded()) { status.text = "Load a local model before resuming."; return }
+        startArena(saved.task, saved.completedStages)
+    }
+
+    private fun startArena(task: String, completedStages: Map<String, String>) {
         arenaButton.isEnabled = false
+        resumeArenaButton.isEnabled = false
         sendButton.isEnabled = false
-        status.text = "Arena running: planner → solver → red-team → judge → final. One local model is reused sequentially."
         cancelArenaButton.isEnabled = true
         arenaJob = lifecycleScope.launch {
+            val stages = completedStages.toMutableMap()
             try {
-                val result = ArenaCoordinator(generate = { stagePrompt ->
-                    engine.generateIsolated(stagePrompt)
-                }).run(task)
+                val result = ArenaCoordinator(generate = { stagePrompt -> engine.generateIsolated(stagePrompt) })
+                    .run(task, completedStages, onStageCompleted = { role, output ->
+                        stages[role] = output
+                        arenaStore.checkpoint(task, stages)
+                    })
+                arenaStore.complete(task, stages)
                 transcript.append("\n\n=== UNIVERSAL-ARENA FINAL ===\n" + result.answer + "\n")
-                status.text = "Arena completed successfully (5 sequential stages; one resident model)."
+                status.text = "Arena completed successfully. Checkpoints saved locally."
             } catch (error: CancellationException) {
-                status.text = "Arena run cancelled."
+                status.text = "Arena paused/cancelled. Completed stages are saved."
                 throw error
             } catch (error: Throwable) {
-                status.text = "Arena failed: " + (error.message ?: error.javaClass.simpleName)
+                status.text = "Arena stopped: " + (error.message ?: error.javaClass.simpleName)
             } finally {
                 arenaJob = null
                 cancelArenaButton.isEnabled = false
                 arenaButton.isEnabled = engine.isLoaded()
+                resumeArenaButton.isEnabled = arenaStore.latest()?.resumable == true
                 sendButton.isEnabled = engine.isLoaded()
             }
         }
     }
-
     private fun createApiToken(): String {
         val bytes = ByteArray(32)
         SecureRandom().nextBytes(bytes)
