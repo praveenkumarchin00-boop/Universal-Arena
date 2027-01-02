@@ -6,7 +6,9 @@ import java.io.ByteArrayOutputStream
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
-import java.util.concurrent.Executors
+import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.RejectedExecutionException
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
@@ -27,11 +29,12 @@ class LoopbackApiServer(private val engine: LocalModelEngine, private val apiTok
 
     @Volatile private var running = false
     private var server: ServerSocket? = null
-    private val clientExecutor = Executors.newFixedThreadPool(4) { task -> Thread(task, "universal-api-client").apply { isDaemon = true } }
+    @Volatile private var clientExecutor = newClientExecutor()
 
     @Synchronized
     fun start(): String {
         if (running) return "http://127.0.0.1:" + PORT + "/v1"
+        if (clientExecutor.isShutdown) clientExecutor = newClientExecutor()
         val socket = ServerSocket(PORT, 8, InetAddress.getByName("127.0.0.1"))
         check(socket.inetAddress.isLoopbackAddress) { "Refusing a non-loopback bind." }
         server = socket
@@ -63,6 +66,12 @@ class LoopbackApiServer(private val engine: LocalModelEngine, private val apiTok
         server = null
         clientExecutor.shutdownNow()
     }
+
+    private fun newClientExecutor() = ThreadPoolExecutor(
+        4, 4, 0L, TimeUnit.MILLISECONDS, ArrayBlockingQueue(8),
+        { task -> Thread(task, "universal-api-client").apply { isDaemon = true } },
+        ThreadPoolExecutor.AbortPolicy()
+    )
 
     private fun handle(socket: Socket) {
         socket.use { client ->
