@@ -294,8 +294,10 @@ class MainActivity : ComponentActivity() {
         val saved = arenaStore.latest() ?: return
         if (!saved.resumable) { resumeArenaButton.isEnabled = false; return }
         lifecycleScope.launch {
-            if (!engine.isLoaded()) {
-                status.text = "Load a local model before resuming."
+            val hasUsableModel = modelRegistry.models().any { it.supportedByCurrentRuntime } ||
+                selectedModel?.exists() == true
+            if (!hasUsableModel) {
+                status.text = "Import a supported .litertlm model before resuming."
             } else {
                 startArena(saved.task, saved.completedStages)
             }
