@@ -252,9 +252,9 @@ class MainActivity : ComponentActivity() {
         status.text = "Arena running: planner → solver → red-team → judge → final. One local model is reused sequentially."
         lifecycleScope.launch {
             try {
-                val result = ArenaCoordinator { stagePrompt ->
+                val result = ArenaCoordinator(generate = { stagePrompt ->
                     engine.generateIsolated(stagePrompt)
-                }.run(task)
+                }).run(task)
                 transcript.append("\n\n=== UNIVERSAL-ARENA FINAL ===\n" + result.answer + "\n")
                 status.text = "Arena completed successfully (5 sequential stages; one resident model)."
             } catch (error: Throwable) {
