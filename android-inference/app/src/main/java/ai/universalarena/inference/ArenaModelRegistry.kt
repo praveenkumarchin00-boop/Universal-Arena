@@ -2,6 +2,9 @@ package ai.universalarena.inference
 
 import android.content.Context
 import java.io.File
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 import org.json.JSONArray
 import org.json.JSONObject
@@ -133,8 +136,11 @@ class ArenaModelRegistry(private val storageRoot: File, private val registryFile
         assignments.forEach { (role, id) -> roles.put(role.name, id) }
         val temporary = File(registryFile.parentFile, registryFile.name + ".tmp")
         temporary.writeText(JSONObject().put("version", 1).put("models", modelArray).put("roles", roles).toString())
-        if (registryFile.exists()) check(registryFile.delete()) { "Could not replace model registry." }
-        check(temporary.renameTo(registryFile)) { "Could not commit model registry." }
+        try {
+            Files.move(temporary.toPath(), registryFile.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+        } catch (_: AtomicMoveNotSupportedException) {
+            Files.move(temporary.toPath(), registryFile.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        }
     }
 
     private fun sha256(value: String): String = MessageDigest.getInstance("SHA-256")
