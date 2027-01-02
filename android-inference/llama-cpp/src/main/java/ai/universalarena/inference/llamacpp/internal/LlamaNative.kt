@@ -5,6 +5,7 @@ import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import java.io.Closeable
 import java.util.concurrent.Executors
@@ -80,14 +81,19 @@ internal class LlamaNative : Closeable {
     }
 
     /**
-     * The owning LocalModelEngine invokes close() on its serialized owner
-     * dispatcher. Do not runBlocking(dispatcher) here: doing so from that
-     * single-thread executor would deadlock while waiting for itself.
+     * LocalModelEngine calls this from its own serialized dispatcher, which is
+     * distinct from this adapter's native dispatcher. Marshal every JNI handle
+     * release and backend shutdown onto the same thread used for load/generate.
      */
     override fun close() {
-        releaseHandles()
-        if (initialized) { backend_free(); initialized = false }
-        (dispatcher as? Closeable)?.close()
+        try {
+            runBlocking(dispatcher) {
+                releaseHandles()
+                if (initialized) { backend_free(); initialized = false }
+            }
+        } finally {
+            (dispatcher as? Closeable)?.close()
+        }
     }
 
     private class IntVar(@Volatile var value: Int) { fun inc() { value += 1 } }
