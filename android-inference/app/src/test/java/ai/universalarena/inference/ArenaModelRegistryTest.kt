@@ -36,6 +36,21 @@ class ArenaModelRegistryTest {
     }
 
     @Test
+    fun preventsAssigningModelWithoutRuntimeSupport() {
+        val root = createTempDir(prefix = "arena-models-")
+        try {
+            val model = File(root, "candidate.gguf").apply { writeText("model") }
+            val registry = ArenaModelRegistry(root, File(root, "registry.json"))
+            val registered = registry.register(model)
+            try {
+                registry.assign(ArenaModelRegistry.Role.SOLVER, registered.id)
+                throw AssertionError("Expected unsupported model assignment to fail")
+            } catch (expected: IllegalArgumentException) {
+                assertTrue(expected.message.orEmpty().contains("not supported"))
+            }
+        } finally { root.deleteRecursively() }
+    }
+    @Test
     fun rejectsFilesOutsidePrivateStorage() {
         val root = createTempDir(prefix = "arena-models-")
         val outside = createTempDir(prefix = "outside-")
