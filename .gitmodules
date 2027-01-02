@@ -1,0 +1,7 @@
+[submodule "openweights"]
+	path = openweights
+	url = https://github.com/ExperimentalMachines/openweights.git
+
+[submodule "android-inference/external/llama.cpp"]
+	path = android-inference/external/llama.cpp
+	url = https://github.com/ggml-org/llama.cpp.git

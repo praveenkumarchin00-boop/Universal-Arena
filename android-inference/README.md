@@ -9,9 +9,9 @@ The side-by-side build uses application ID `ai.universalarena.inference.next`. I
 ## Implemented in source
 
 - Native Android app (min SDK 24).
-- LiteRT-LM Kotlin runtime pinned to 0.21.0.
-- Android system file picker to import a compatible .litertlm file into app-private storage.
-- File extension validation; GGUF files are rejected rather than silently renamed.
+- LiteRT-LM Kotlin runtime pinned to 0.21.0; llama.cpp GGUF runtime pinned through a Git submodule.
+- Android system file picker to import compatible .litertlm and .gguf files into app-private storage.
+- File extension validation; LiteRT-LM and GGUF files are routed to their matching runtime adapters.
 - One resident model at a time, using the CPU backend.
 - Background model initialization and streamed token output in the local chat UI.
 - Optional OpenAI-style loopback API:
@@ -35,8 +35,8 @@ Run from this directory. The APK is a downloadable CI artifact only after a succ
 ## Use
 
 1. Install the side-by-side debug APK; do not uninstall the original app.
-2. Obtain a compatible .litertlm model file from a trusted source. A starter smoke-test option is [Qwen3-0.6B.litertlm](https://huggingface.co/litert-community/Qwen3-0.6B/blob/main/Qwen3-0.6B.litertlm), approximately 614 MB. The model is not bundled in the APK.
-3. In the new app, tap Import .litertlm model and select the model file. The new app has separate private storage; the old app's imported copy is not automatically shared.
+2. Obtain a compatible .litertlm or GGUF model file from a trusted source. A starter smoke-test option is [Qwen3-0.6B.litertlm](https://huggingface.co/litert-community/Qwen3-0.6B/blob/main/Qwen3-0.6B.litertlm), approximately 614 MB. The model is not bundled in the APK.
+3. In the new app, tap Import .litertlm / .gguf model and select the model file. The new app has separate private storage; the old app's imported copy is not automatically shared.
 4. Tap Load model (CPU). The first load can take several seconds and requires enough free RAM.
 5. Test a short prompt in local chat.
 6. Tap Regenerate API token once, then Start localhost API only when a local client needs access.
@@ -45,7 +45,7 @@ Run from this directory. The APK is a downloadable CI artifact only after a succ
 
 ## Current limitations - not production-ready yet
 
-- LiteRT-LM .litertlm format only. GGUF is not supported; llama.cpp requires a separate adapter. The Qwen3-0.6B file is a small smoke-test model, not frontier-level intelligence.
+- LiteRT-LM .litertlm and llama.cpp GGUF adapters are included. GGUF native build is currently arm64-v8a only. The Qwen3-0.6B file is a small smoke-test model, not frontier-level intelligence.
 - API supports non-streaming chat completions only. SSE streaming, cancellation and persistent foreground service are not implemented. Each API request uses a fresh conversation so Arena competitors do not inherit one another's chat history.
 - The API is available only while the app process is alive and the server toggle is enabled. Android may stop it when the app is killed or background-restricted.
 - CPU is the initial backend. GPU must be separately tested on the actual phone and may require compatible OpenCL support.

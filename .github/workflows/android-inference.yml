@@ -1,7 +1,7 @@
 name: Android inference app
 on:
   push:
-    branches: [feat/android-inference-engine]
+    branches: [feat/android-inference-engine, integration/openweights-universal-arena]
     paths: ["android-inference/**", ".github/workflows/android-inference.yml"]
   pull_request:
     paths: ["android-inference/**", ".github/workflows/android-inference.yml"]
@@ -16,6 +16,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -23,6 +28,11 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.13"
+      - name: Install Android native toolchains
+        run: sdkmanager "ndk;28.2.13676358" "cmake;3.22.1"
+      - name: Run Android unit tests
+        working-directory: android-inference
+        run: gradle :app:testDebugUnitTest
       - name: Assemble side-by-side debug APK
         working-directory: android-inference
         run: gradle :app:assembleDebug
