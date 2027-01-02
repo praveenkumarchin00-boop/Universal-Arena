@@ -5,7 +5,8 @@ import org.json.JSONObject
 import java.io.File
 
 /** Atomic app-private checkpoint store for the most recent Arena run. */
-class ArenaSessionStore(context: Context) {
+class ArenaSessionStore(private val directory: File) {
+    constructor(context: Context) : this(File(context.filesDir, "arena-sessions"))
     data class Session(
         val task: String,
         val completedStages: Map<String, String>,
@@ -16,7 +17,6 @@ class ArenaSessionStore(context: Context) {
             get() = !completed
     }
 
-    private val directory = File(context.filesDir, "arena-sessions")
     private val file = File(directory, "latest.json")
     private val temporary = File(directory, "latest.json.tmp")
 
