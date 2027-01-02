@@ -78,6 +78,17 @@ class ArenaCoordinatorTest {
     }
 
     @Test
+    fun routesEachArenaStageThroughRoleAwareGenerator() = runBlocking {
+        val roles = mutableListOf<String>()
+        val coordinator = ArenaCoordinator(
+            generate = { "fallback" },
+            generateForRole = { role, _ -> roles += role; "output-" + role },
+        )
+        val result = coordinator.run("Role routing test")
+        assertEquals(listOf("PLANNER", "SOLVER", "RED-TEAM REVIEWER", "JUDGE", "FINAL SYNTHESIS"), roles)
+        assertTrue(result.answer.contains("FINAL SYNTHESIS"))
+    }
+    @Test
     fun reportsStageStartOrder() = runBlocking {
         val started = mutableListOf<String>()
         ArenaCoordinator(generate = { "ok" }).run(
