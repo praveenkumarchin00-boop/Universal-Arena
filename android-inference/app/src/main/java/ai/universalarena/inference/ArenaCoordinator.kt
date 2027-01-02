@@ -15,6 +15,7 @@ class ArenaStageTimeoutException(role: String, timeoutMs: Long) :
 
 class ArenaCoordinator(
     private val generate: suspend (String) -> String,
+    private val generateForRole: (suspend (String, String) -> String)? = null,
     private val maxStageChars: Int = 8_000,
     private val maxPromptChars: Int = 12_000,
     private val stageTimeoutMs: Long = 120_000,
@@ -79,7 +80,7 @@ class ArenaCoordinator(
         val available = (maxPromptChars - boundedPrefix.length).coerceAtLeast(0)
         val prompt = boundedPrefix + input.take(available)
         val output = try {
-            withTimeout(stageTimeoutMs) { generate(prompt) }.trim()
+            withTimeout(stageTimeoutMs) { generateForRole?.invoke(role, prompt) ?: generate(prompt) }.trim()
         } catch (timeout: TimeoutCancellationException) {
             throw ArenaStageTimeoutException(role, stageTimeoutMs)
         }
