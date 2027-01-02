@@ -1,8 +1,8 @@
 package ai.universalarena.inference
 
 import android.content.Context
-import org.json.JSONObject
 import java.io.File
+import org.json.JSONObject
 
 /** Atomic app-private checkpoint store for the most recent Arena run. */
 class ArenaSessionStore(private val directory: File) {
