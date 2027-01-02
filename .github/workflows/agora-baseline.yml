@@ -1,0 +1,88 @@
+name: Agora upstream baseline
+
+on:
+  push:
+    branches: [adopt/agora-baseline]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agora-baseline-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout Universal-Arena integration branch
+        uses: actions/checkout@v4
+
+      - name: Checkout pinned Agora source
+        uses: actions/checkout@v4
+        with:
+          repository: newo-ether/Agora
+          ref: ae2a5e7fb7e5f48500bb2ae8581bf77ffd2db005
+          path: agora
+          submodules: recursive
+
+      - name: Install native build prerequisites
+        run: sudo apt-get update && sudo apt-get install -y patch
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: agora/native/tailcat/go.mod
+          cache-dependency-path: agora/native/tailcat/go.sum
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Set up Android SDK and NDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: "platform-tools platforms;android-36 ndk;28.2.13676358"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build Sherpa AAR
+        working-directory: agora
+        run: |
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
+          bash ./.github/build-sherpa-aar.sh
+
+      - name: Build PRoot runtime
+        working-directory: agora
+        run: |
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
+          chmod +x ./build-proot.sh
+          ./build-proot.sh
+
+      - name: Assemble upstream Agora APK
+        working-directory: agora
+        run: |
+          chmod +x ./gradlew
+          ./gradlew assembleFdroidRelease --no-daemon --max-workers=2
+
+      - name: Verify APK exists and record checksum
+        id: apk
+        working-directory: agora
+        run: |
+          apk_path=$(find app/build/outputs/apk/fdroid/release -name '*.apk' -print -quit)
+          test -n "$apk_path"
+          echo "apk_path=$apk_path" >> "$GITHUB_OUTPUT"
+          sha256sum "$apk_path"
+
+      - name: Upload unmodified Agora baseline APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: agora-upstream-baseline-debug-signed
+          path: agora/${{ steps.apk.outputs.apk_path }}
+          if-no-files-found: error
+          retention-days: 14
