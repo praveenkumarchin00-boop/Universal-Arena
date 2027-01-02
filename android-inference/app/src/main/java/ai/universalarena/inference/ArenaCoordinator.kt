@@ -33,31 +33,38 @@ class ArenaCoordinator(
         require(stageTimeoutMs > 0) { "stageTimeoutMs must be positive." }
     }
 
-    suspend fun run(task: String): Result {
+    suspend fun run(task: String, completedStages: Map<String, String> = emptyMap(), onStageCompleted: (suspend (String, String) -> Unit)? = null): Result {
         require(task.isNotBlank()) { "Arena task cannot be empty." }
         val safeTask = task.trim().take(maxStageChars)
 
-        val plan = stage(
+        suspend fun checkpointed(role: String, instruction: String, input: String): String {
+            completedStages[role]?.takeIf { it.isNotBlank() }?.let { return it }
+            val output = stage(role, instruction, input)
+            onStageCompleted?.invoke(role, output)
+            return output
+        }
+
+        val plan = checkpointed(
             "PLANNER",
             "Break the task into a concise plan. Identify assumptions and what a correct answer must contain. Do not answer the task yet.",
             safeTask
         )
-        val candidate = stage(
+        val candidate = checkpointed(
             "SOLVER",
             "Solve the task using this plan. Be accurate, complete and explicit about uncertainty.",
             "TASK:\n$safeTask\n\nPLAN:\n$plan"
         )
-        val critique = stage(
+        val critique = checkpointed(
             "RED-TEAM REVIEWER",
             "Independently challenge the proposed answer. Find factual gaps, unsupported claims, contradictions, missed requirements and edge cases. If it is sound, say so. Do not rewrite the final answer.",
             "TASK:\n$safeTask\n\nPROPOSED ANSWER:\n$candidate"
         )
-        val verdict = stage(
+        val verdict = checkpointed(
             "JUDGE",
             "Assess the answer and critique. List only material corrections that are justified. Do not invent facts. State whether the answer is ready.",
             "TASK:\n$safeTask\n\nANSWER:\n$candidate\n\nCRITIQUE:\n$critique"
         )
-        val answer = stage(
+        val answer = checkpointed(
             "FINAL SYNTHESIS",
             "Produce the best final answer. Apply justified corrections from the review and judge. Do not mention internal stages. Preserve uncertainty where evidence is missing.",
             "TASK:\n$safeTask\n\nDRAFT:\n$candidate\n\nREVIEW:\n$critique\n\nJUDGMENT:\n$verdict"
