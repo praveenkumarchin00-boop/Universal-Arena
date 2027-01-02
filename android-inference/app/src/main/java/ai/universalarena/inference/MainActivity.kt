@@ -193,6 +193,8 @@ class MainActivity : ComponentActivity() {
                 selectedModel = file
                 status.text = "Imported model (" + (file.length() / (1024 * 1024)) + " MB). Tap Load model."
                 loadButton.isEnabled = true
+            } catch (error: CancellationException) {
+                throw error
             } catch (error: Throwable) {
                 status.text = "Import failed: " + (error.message ?: "unknown error")
             }
@@ -210,6 +212,8 @@ class MainActivity : ComponentActivity() {
                 sendButton.isEnabled = true
                 unloadButton.isEnabled = true
                 arenaButton.isEnabled = true
+            } catch (error: CancellationException) {
+                throw error
             } catch (error: Throwable) {
                 status.text = "Model load failed: " + (error.message ?: "unknown error")
                 loadButton.isEnabled = true
@@ -227,6 +231,8 @@ class MainActivity : ComponentActivity() {
                 status.text = "Model unloaded. Model memory has been released."
                 arenaButton.isEnabled = false
                 loadButton.isEnabled = selectedModel?.exists() == true
+            } catch (error: CancellationException) {
+                throw error
             } catch (error: Throwable) {
                 status.text = "Unload failed: " + (error.message ?: "unknown error")
                 unloadButton.isEnabled = true
@@ -246,6 +252,8 @@ class MainActivity : ComponentActivity() {
                     runOnUiThread { transcript.append(chunk) }
                 }
                 runOnUiThread { transcript.append("\n") }
+            } catch (error: CancellationException) {
+                throw error
             } catch (error: Throwable) {
                 runOnUiThread { transcript.append("\n[Error: " + (error.message ?: "unknown error") + "]\n") }
             } finally {
@@ -273,6 +281,8 @@ class MainActivity : ComponentActivity() {
                 status.text = "Arena completed successfully (5 sequential stages; one resident model)."
             } catch (error: CancellationException) {
                 status.text = "Arena run cancelled."
+                throw error
+            } catch (error: CancellationException) {
                 throw error
             } catch (error: Throwable) {
                 status.text = "Arena failed: " + (error.message ?: error.javaClass.simpleName)
@@ -328,6 +338,8 @@ class MainActivity : ComponentActivity() {
                 copyTokenButton.isEnabled = true
                 apiTestButton.isEnabled = true
                 status.text = "Private API listening on " + address + ". Token length: " + apiToken.length + " characters. Copy the bearer token for your local client."
+            } catch (error: CancellationException) {
+                throw error
             } catch (error: Throwable) {
                 apiServer?.close()
                 apiServer = null
@@ -373,6 +385,8 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 status.text = "In-app API test finished:\\n" + result
+            } catch (error: CancellationException) {
+                throw error
             } catch (error: Throwable) {
                 status.text = "In-app API test failed: " + (error.message ?: error.javaClass.simpleName)
             } finally {
