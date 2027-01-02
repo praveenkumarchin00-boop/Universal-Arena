@@ -22,6 +22,9 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.security.SecureRandom
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -40,6 +43,8 @@ class MainActivity : ComponentActivity() {
     private lateinit var regenerateTokenButton: Button
     private lateinit var apiTestButton: Button
     private lateinit var arenaButton: Button
+    private lateinit var cancelArenaButton: Button
+    private var arenaJob: Job? = null
     private lateinit var apiToken: String
 
     private val openModel = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
@@ -126,6 +131,15 @@ class MainActivity : ComponentActivity() {
             setOnClickListener { runArenaReview() }
         }
         root.addView(arenaButton)
+        cancelArenaButton = Button(this).apply {
+            text = "Cancel Arena run"
+            isEnabled = false
+            setOnClickListener {
+                arenaJob?.cancel(CancellationException("Cancelled by user"))
+                status.text = "Cancelling Arena after the active inference call stops..."
+            }
+        }
+        root.addView(cancelArenaButton)
         root.addView(apiButton)
         root.addView(copyTokenButton)
         apiTestButton = Button(this).apply {
@@ -250,16 +264,22 @@ class MainActivity : ComponentActivity() {
         arenaButton.isEnabled = false
         sendButton.isEnabled = false
         status.text = "Arena running: planner → solver → red-team → judge → final. One local model is reused sequentially."
-        lifecycleScope.launch {
+        cancelArenaButton.isEnabled = true
+        arenaJob = lifecycleScope.launch {
             try {
                 val result = ArenaCoordinator(generate = { stagePrompt ->
                     engine.generateIsolated(stagePrompt)
                 }).run(task)
                 transcript.append("\n\n=== UNIVERSAL-ARENA FINAL ===\n" + result.answer + "\n")
                 status.text = "Arena completed successfully (5 sequential stages; one resident model)."
+            } catch (error: CancellationException) {
+                status.text = "Arena run cancelled."
+                throw error
             } catch (error: Throwable) {
                 status.text = "Arena failed: " + (error.message ?: error.javaClass.simpleName)
             } finally {
+                arenaJob = null
+                cancelArenaButton.isEnabled = false
                 arenaButton.isEnabled = engine.isLoaded()
                 sendButton.isEnabled = engine.isLoaded()
             }
