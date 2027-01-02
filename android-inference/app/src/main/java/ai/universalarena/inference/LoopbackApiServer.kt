@@ -6,6 +6,8 @@ import java.io.ByteArrayOutputStream
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
+import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 import kotlinx.coroutines.runBlocking
@@ -25,6 +27,7 @@ class LoopbackApiServer(private val engine: LocalModelEngine, private val apiTok
 
     @Volatile private var running = false
     private var server: ServerSocket? = null
+    private val clientExecutor = Executors.newFixedThreadPool(4) { task -> Thread(task, "universal-api-client").apply { isDaemon = true } }
 
     @Synchronized
     fun start(): String {
@@ -39,8 +42,9 @@ class LoopbackApiServer(private val engine: LocalModelEngine, private val apiTok
             while (running) {
                 try {
                     val client = socket.accept()
-                    onDiagnostic("Client accepted from ${client.inetAddress.hostAddress}; reading HTTP headers")
-                    Thread({ handle(client) }, "universal-api-client").apply { isDaemon = true }.start()
+                    onDiagnostic("Client accepted; queued for bounded handling")
+                    try { clientExecutor.execute { handle(client) } }
+                    catch (_: RejectedExecutionException) { try { client.close() } catch (_: Exception) {} }
                 } catch (error: Exception) {
                     if (running) {
                         onDiagnostic("Accept loop error: ${error.javaClass.simpleName}: ${error.message}")
@@ -57,6 +61,7 @@ class LoopbackApiServer(private val engine: LocalModelEngine, private val apiTok
         running = false
         try { server?.close() } catch (_: Exception) {}
         server = null
+        clientExecutor.shutdownNow()
     }
 
     private fun handle(socket: Socket) {
@@ -83,27 +88,43 @@ class LoopbackApiServer(private val engine: LocalModelEngine, private val apiTok
                         suppliedToken.toByteArray(StandardCharsets.UTF_8),
                         apiToken.toByteArray(StandardCharsets.UTF_8)
                     )
-                    onDiagnostic("Bearer token received: ${suppliedToken.length} characters; expected ${apiToken.length}; match=$validToken")
+                    onDiagnostic("Bearer authentication completed for $method $path")
                     if (!validToken) {
                         respond(output, 401, "Unauthorized", JSONObject().put("error", "Missing or invalid local API token"))
                         return
                     }
                 }
-                val contentLength = Regex("(?im)^content-length:\\s*(\\d+)")
-                    .find(headers)?.groupValues?.get(1)?.toIntOrNull() ?: 0
-                if (contentLength > MAX_BODY_BYTES) {
+                val transferEncoding = Regex("(?im)^transfer-encoding:\\s*([^\\r\\n]+)")
+                    .find(headers)?.groupValues?.get(1)?.trim()
+                if (!transferEncoding.isNullOrBlank()) {
+                    respond(output, 400, "Bad Request", JSONObject().put("error", "Transfer-Encoding is not supported; send Content-Length."))
+                    return
+                }
+                val contentLengthHeader = Regex("(?im)^content-length:\\s*([^\\r\\n]+)")
+                    .find(headers)?.groupValues?.get(1)?.trim()
+                if (method == "POST" && contentLengthHeader == null) {
+                    respond(output, 411, "Length Required", JSONObject().put("error", "Content-Length is required."))
+                    return
+                }
+                val contentLength = contentLengthHeader?.toIntOrNull()
+                if (contentLengthHeader != null && (contentLength == null || contentLength < 0)) {
+                    respond(output, 400, "Bad Request", JSONObject().put("error", "Invalid Content-Length."))
+                    return
+                }
+                val bodyLength = contentLength ?: 0
+                if (bodyLength > MAX_BODY_BYTES) {
                     respond(output, 413, "Payload Too Large", JSONObject().put("error", "Request body exceeds limit"))
                     return
                 }
-                val body = ByteArray(contentLength)
+                val body = ByteArray(bodyLength)
                 var read = 0
-                while (read < contentLength) {
-                    val count = input.read(body, read, contentLength - read)
+                while (read < bodyLength) {
+                    val count = input.read(body, read, bodyLength - read)
                     if (count < 0) break
                     read += count
                 }
-                onDiagnostic("HTTP request body received ($read/$contentLength bytes)")
-                if (read != contentLength) {
+                onDiagnostic("HTTP request body received ($read/$bodyLength bytes)")
+                if (read != bodyLength) {
                     respond(output, 400, "Bad Request", JSONObject().put("error", "Incomplete request body"))
                     return
                 }
@@ -167,11 +188,11 @@ class LoopbackApiServer(private val engine: LocalModelEngine, private val apiTok
                     else -> respond(output, 404, "Not Found", JSONObject().put("error", "Unknown endpoint"))
                 }
             } catch (error: Throwable) {
-                onDiagnostic("Client handler error: ${error.javaClass.simpleName}: ${error.message}")
+                onDiagnostic("Client handler failed (${error.javaClass.simpleName})")
                 try {
                     val output = BufferedOutputStream(client.getOutputStream())
                     respond(output, 500, "Internal Server Error",
-                        JSONObject().put("error", error.message ?: "Inference request failed"))
+                        JSONObject().put("error", "Local inference request failed."))
                 } catch (_: Exception) {}
             }
         }
