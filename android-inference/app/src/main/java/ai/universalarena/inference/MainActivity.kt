@@ -316,8 +316,10 @@ class MainActivity : ComponentActivity() {
                     generateForRole = { roleName, stagePrompt ->
                         val role = ArenaModelRegistry.Role.valueOf(roleName.replace(" ", "_").replace("-", "_").uppercase())
                         val configured = modelRegistry.modelFor(role)
-                        val file = configured?.let { File(it.path) } ?: selectedModel
-                            ?: error("No local model is assigned to Arena role " + roleName)
+                        val file = configured?.let { File(it.path) }
+                            ?: selectedModel
+                            ?: modelRegistry.models().firstOrNull { it.supportedByCurrentRuntime }?.let { File(it.path) }
+                            ?: error("No supported local model is available for Arena role " + roleName)
                         require(file.extension.equals("litertlm", ignoreCase = true)) {
                             "Current Android runtime supports .litertlm only; " + file.name + " cannot be loaded."
                         }
