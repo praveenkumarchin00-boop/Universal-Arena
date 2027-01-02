@@ -355,22 +355,28 @@ class MainActivity : ComponentActivity() {
             return
         }
         val roles = ArenaModelRegistry.Role.values()
+        val roleChoices = listOf("ALL ROLES (same model)") + roles.map { role ->
+            val assigned = modelRegistry.modelFor(role)?.name ?: "unassigned"
+            role.name.replace('_', ' ') + " — " + assigned
+        }
         AlertDialog.Builder(this)
-            .setTitle("Choose an Arena role")
-            .setItems(roles.map { it.name.replace('_', ' ') }.toTypedArray()) { _, roleIndex ->
-                val role = roles[roleIndex]
+            .setTitle("Configure Arena model routing")
+            .setItems(roleChoices.toTypedArray()) { _, choiceIndex ->
+                val selectedRole = if (choiceIndex == 0) null else roles[choiceIndex - 1]
                 val options = models.map { model ->
-                    model.name + " — " + model.format.name + if (model.supportedByCurrentRuntime) " (supported)" else " (not supported yet)"
+                    model.name + " — " + model.format.name +
+                        if (model.supportedByCurrentRuntime) " (supported)" else " (not supported yet)"
                 }.toTypedArray()
                 AlertDialog.Builder(this)
-                    .setTitle("Model for " + role.name.replace('_', ' '))
+                    .setTitle(if (selectedRole == null) "Model for all Arena roles" else "Model for " + selectedRole.name.replace('_', ' '))
                     .setItems(options) { _, modelIndex ->
                         val model = models[modelIndex]
                         if (!model.supportedByCurrentRuntime) {
                             status.text = model.format.name + " is registered but not executable in this build."
                         } else {
-                            modelRegistry.assign(role, model.id)
-                            status.text = "Assigned " + model.name + " to " + role.name.replace('_', ' ') + ". Models load sequentially."
+                            if (selectedRole == null) modelRegistry.assignAll(model.id)
+                            else modelRegistry.assign(selectedRole, model.id)
+                            status.text = "Assigned " + model.name + ". Models load sequentially to limit RAM use."
                         }
                     }
                     .setNegativeButton("Cancel", null)
