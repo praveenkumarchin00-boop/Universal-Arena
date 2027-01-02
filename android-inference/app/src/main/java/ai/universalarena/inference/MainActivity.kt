@@ -189,8 +189,8 @@ class MainActivity : ComponentActivity() {
                     }
                     val displayName = metadata?.first ?: "model.litertlm"
                     val declaredSize = metadata?.second ?: -1L
-                    val safeName = displayName.substringAfterLast('/').substringAfterLast('\\\\')
-                        .replace(Regex("[\\\\p{Cntrl}]"), "_").trim().take(120)
+                    val safeName = displayName.substringAfterLast('/').substringAfterLast(92.toChar())
+                        .map { if (it.isISOControl()) '_' else it }.joinToString("").trim().take(120)
                     require(safeName.isNotBlank() && safeName != "." && safeName != "..") {
                         "Selected model has an invalid filename."
                     }
