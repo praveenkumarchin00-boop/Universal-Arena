@@ -1,0 +1,3 @@
+[submodule "openweights"]
+	path = openweights
+	url = https://github.com/ExperimentalMachines/openweights.git
