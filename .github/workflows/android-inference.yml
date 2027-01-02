@@ -19,6 +19,8 @@ jobs:
         with:
           submodules: recursive
       - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
