@@ -1,5 +1,6 @@
-import kotlinx.coroutines.withTimeout
 package ai.universalarena.inference
+
+import kotlinx.coroutines.withTimeout
 
 /**
  * Memory-bounded Arena pipeline for a single resident local model.
