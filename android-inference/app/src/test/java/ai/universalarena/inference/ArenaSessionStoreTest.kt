@@ -1,6 +1,7 @@
 package ai.universalarena.inference
 
 import java.io.File
+import kotlin.io.path.createTempDirectory
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -10,7 +11,7 @@ import org.junit.Test
 class ArenaSessionStoreTest {
     @Test
     fun persistsAndReloadsCompletedStageCheckpoints() {
-        val directory = createTempDir(prefix = "arena-session-test-")
+        val directory = createTempDirectory(prefix = "arena-session-test-").toFile()
         try {
             val store = ArenaSessionStore(directory)
             store.begin("Investigate local inference")
@@ -33,7 +34,7 @@ class ArenaSessionStoreTest {
 
     @Test
     fun completedSessionIsNotResumable() {
-        val directory = createTempDir(prefix = "arena-session-test-")
+        val directory = createTempDirectory(prefix = "arena-session-test-").toFile()
         try {
             val store = ArenaSessionStore(directory)
             store.complete("Done", ArenaSessionStore.STAGES.associateWith { "saved" })
@@ -48,7 +49,7 @@ class ArenaSessionStoreTest {
 
     @Test
     fun corruptedCheckpointIsIgnoredSafely() {
-        val directory = createTempDir(prefix = "arena-session-test-")
+        val directory = createTempDirectory(prefix = "arena-session-test-").toFile()
         try {
             directory.mkdirs()
             File(directory, "latest.json").writeText("{not-json")
