@@ -39,6 +39,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var copyTokenButton: Button
     private lateinit var regenerateTokenButton: Button
     private lateinit var apiTestButton: Button
+    private lateinit var arenaButton: Button
     private lateinit var apiToken: String
 
     private val openModel = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
@@ -119,6 +120,12 @@ class MainActivity : ComponentActivity() {
         ))
         root.addView(prompt)
         root.addView(sendButton)
+        arenaButton = Button(this).apply {
+            text = "Run Arena multi-pass review"
+            isEnabled = false
+            setOnClickListener { runArenaReview() }
+        }
+        root.addView(arenaButton)
         root.addView(apiButton)
         root.addView(copyTokenButton)
         apiTestButton = Button(this).apply {
@@ -189,6 +196,7 @@ class MainActivity : ComponentActivity() {
                 status.text = "Model ready: " + file.nameWithoutExtension + ". Runs locally on this device."
                 sendButton.isEnabled = true
                 unloadButton.isEnabled = true
+                arenaButton.isEnabled = true
             } catch (error: Throwable) {
                 status.text = "Model load failed: " + (error.message ?: "unknown error")
                 loadButton.isEnabled = true
@@ -204,6 +212,7 @@ class MainActivity : ComponentActivity() {
             try {
                 engine.unload()
                 status.text = "Model unloaded. Model memory has been released."
+                arenaButton.isEnabled = false
                 loadButton.isEnabled = selectedModel?.exists() == true
             } catch (error: Throwable) {
                 status.text = "Unload failed: " + (error.message ?: "unknown error")
@@ -228,6 +237,31 @@ class MainActivity : ComponentActivity() {
                 runOnUiThread { transcript.append("\n[Error: " + (error.message ?: "unknown error") + "]\n") }
             } finally {
                 sendButton.isEnabled = true
+            }
+        }
+    }
+
+    private fun runArenaReview() {
+        val task = prompt.text.toString().trim()
+        if (task.isEmpty()) {
+            status.text = "Enter a task in the prompt box before starting Arena."
+            return
+        }
+        arenaButton.isEnabled = false
+        sendButton.isEnabled = false
+        status.text = "Arena running: planner → solver → red-team → judge → final. One local model is reused sequentially."
+        lifecycleScope.launch {
+            try {
+                val result = ArenaCoordinator { stagePrompt ->
+                    engine.generateIsolated(stagePrompt)
+                }.run(task)
+                transcript.append("\n\n=== UNIVERSAL-ARENA FINAL ===\n" + result.answer + "\n")
+                status.text = "Arena completed successfully (5 sequential stages; one resident model)."
+            } catch (error: Throwable) {
+                status.text = "Arena failed: " + (error.message ?: error.javaClass.simpleName)
+            } finally {
+                arenaButton.isEnabled = engine.isLoaded()
+                sendButton.isEnabled = engine.isLoaded()
             }
         }
     }
