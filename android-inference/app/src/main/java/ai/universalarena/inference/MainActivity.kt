@@ -302,6 +302,8 @@ class MainActivity : ComponentActivity() {
                     .run(task, completedStages, onStageCompleted = { role, output ->
                         stages[role] = output
                         arenaStore.checkpoint(task, stages)
+                    }, onStageStarted = { role ->
+                        status.text = "Arena stage: " + role + " (" + stages.size + "/5 completed)"
                     })
                 arenaStore.complete(task, stages)
                 transcript.append("\n\n=== UNIVERSAL-ARENA FINAL ===\n" + result.answer + "\n")
