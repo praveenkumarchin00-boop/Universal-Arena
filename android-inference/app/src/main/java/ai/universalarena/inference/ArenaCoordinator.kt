@@ -1,0 +1,60 @@
+package ai.universalarena.inference
+
+/**
+ * Memory-bounded Arena pipeline for a single resident local model.
+ *
+ * Each stage is an isolated conversation. The engine is called sequentially,
+ * so this coordinator never attempts to keep several large models in RAM.
+ * A future multi-model registry can supply a different engine per role.
+ */
+class ArenaCoordinator(
+    private val generate: suspend (String) -> String,
+    private val maxStageChars: Int = 8_000
+) {
+    data class Result(
+        val answer: String,
+        val plan: String,
+        val candidate: String,
+        val critique: String,
+        val verdict: String
+    )
+
+    suspend fun run(task: String): Result {
+        require(task.isNotBlank()) { "Arena task cannot be empty." }
+        val safeTask = task.trim().take(maxStageChars)
+
+        val plan = stage(
+            "PLANNER",
+            "Break the task into a concise plan. Identify assumptions and what a correct answer must contain. Do not answer the task yet.",
+            safeTask
+        )
+        val candidate = stage(
+            "SOLVER",
+            "Solve the task using this plan. Be accurate, complete and explicit about uncertainty.",
+            "TASK:\n$safeTask\n\nPLAN:\n$plan"
+        )
+        val critique = stage(
+            "RED-TEAM REVIEWER",
+            "Independently challenge the proposed answer. Find factual gaps, unsupported claims, contradictions, missed requirements and edge cases. If it is sound, say so. Do not rewrite the final answer.",
+            "TASK:\n$safeTask\n\nPROPOSED ANSWER:\n$candidate"
+        )
+        val verdict = stage(
+            "JUDGE",
+            "Assess the answer and critique. List only material corrections that are justified. Do not invent facts. State whether the answer is ready.",
+            "TASK:\n$safeTask\n\nANSWER:\n$candidate\n\nCRITIQUE:\n$critique"
+        )
+        val answer = stage(
+            "FINAL SYNTHESIS",
+            "Produce the best final answer. Apply justified corrections from the review and judge. Do not mention internal stages. Preserve uncertainty where evidence is missing.",
+            "TASK:\n$safeTask\n\nDRAFT:\n$candidate\n\nREVIEW:\n$critique\n\nJUDGMENT:\n$verdict"
+        )
+        return Result(answer, plan, candidate, critique, verdict)
+    }
+
+    private suspend fun stage(role: String, instruction: String, input: String): String {
+        val prompt = "You are the $role in a local multi-pass reasoning workflow. $instruction\n\n$input"
+        val output = generate(prompt).trim()
+        check(output.isNotEmpty()) { "Arena $role stage returned an empty response." }
+        return output.take(maxStageChars)
+    }
+}
