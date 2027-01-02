@@ -78,7 +78,11 @@ class ArenaModelRegistry(private val storageRoot: File, private val registryFile
 
     @Synchronized
     fun assign(role: Role, modelId: String) {
-        require(models().any { it.id == modelId }) { "Selected model is not in the local registry." }
+        val selected = models().firstOrNull { it.id == modelId }
+            ?: throw IllegalArgumentException("Selected model is not in the local registry.")
+        require(selected.supportedByCurrentRuntime) {
+            "Selected model format is not supported by an enabled runtime."
+        }
         val updated = assignments().toMutableMap()
         updated[role] = modelId
         write(models(), updated)
@@ -86,7 +90,11 @@ class ArenaModelRegistry(private val storageRoot: File, private val registryFile
 
     @Synchronized
     fun assignAll(modelId: String) {
-        require(models().any { it.id == modelId }) { "Selected model is not in the local registry." }
+        val selected = models().firstOrNull { it.id == modelId }
+            ?: throw IllegalArgumentException("Selected model is not in the local registry.")
+        require(selected.supportedByCurrentRuntime) {
+            "Selected model format is not supported by an enabled runtime."
+        }
         write(models(), Role.values().associateWith { modelId })
     }
 
