@@ -282,8 +282,6 @@ class MainActivity : ComponentActivity() {
             } catch (error: CancellationException) {
                 status.text = "Arena run cancelled."
                 throw error
-            } catch (error: CancellationException) {
-                throw error
             } catch (error: Throwable) {
                 status.text = "Arena failed: " + (error.message ?: error.javaClass.simpleName)
             } finally {
