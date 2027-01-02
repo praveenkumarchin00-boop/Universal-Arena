@@ -13,7 +13,7 @@ class ArenaSessionStore(context: Context) {
         val updatedAt: Long,
     ) {
         val resumable: Boolean
-            get() = !completed && completedStages.size < STAGES.size
+            get() = !completed
     }
 
     private val directory = File(context.filesDir, "arena-sessions")
