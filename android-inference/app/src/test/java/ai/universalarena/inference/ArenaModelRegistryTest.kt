@@ -29,13 +29,13 @@ class ArenaModelRegistryTest {
         } finally { root.deleteRecursively() }
     }
     @Test
-    fun recordsUnsupportedFormatsWithoutClaimingRuntimeSupport() {
+    fun recognisesGgufAsSupportedWhenLlamaCppAdapterIsEnabled() {
         val root = createTempDirectory(prefix = "arena-models-").toFile()
         try {
             val model = File(root, "candidate.gguf").apply { writeText("model") }
             val registered = ArenaModelRegistry(root, File(root, "registry.json")).register(model)
             assertEquals(ArenaModelRegistry.Format.GGUF, registered.format)
-            assertFalse(registered.supportedByCurrentRuntime)
+            assertTrue(registered.supportedByCurrentRuntime)
         } finally { root.deleteRecursively() }
     }
 
@@ -43,7 +43,7 @@ class ArenaModelRegistryTest {
     fun preventsAssigningModelWithoutRuntimeSupport() {
         val root = createTempDirectory(prefix = "arena-models-").toFile()
         try {
-            val model = File(root, "candidate.gguf").apply { writeText("model") }
+            val model = File(root, "candidate.onnx").apply { writeText("model") }
             val registry = ArenaModelRegistry(root, File(root, "registry.json"))
             val registered = registry.register(model)
             try {

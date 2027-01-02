@@ -28,7 +28,7 @@ class ArenaModelRegistry(private val storageRoot: File, private val registryFile
         val lastModified: Long,
     ) {
         val supportedByCurrentRuntime: Boolean
-            get() = format == Format.LITERTLM
+            get() = format == Format.LITERTLM || format == Format.GGUF
     }
 
     @Synchronized

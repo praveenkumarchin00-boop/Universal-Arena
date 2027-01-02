@@ -63,7 +63,7 @@ class MainActivity : ComponentActivity() {
         modelRegistry = ArenaModelRegistry(this)
         apiToken = getOrCreateApiToken()
         buildUi()
-        status.text = "No model loaded. Import a .litertlm model to begin."
+        status.text = "No model loaded. Import a .litertlm or .gguf model to begin."
         resumeArenaButton.isEnabled = arenaStore.latest()?.resumable == true
     }
 
@@ -81,7 +81,7 @@ class MainActivity : ComponentActivity() {
             setPadding(0, 12, 0, 12)
         }
         val importButton = Button(this).apply {
-            text = "Import .litertlm model"
+            text = "Import .litertlm / .gguf model"
             setOnClickListener { openModel.launch(arrayOf("*/*")) }
         }
         loadButton = Button(this).apply {
@@ -195,8 +195,8 @@ class MainActivity : ComponentActivity() {
                     require(safeName.isNotBlank() && safeName != "." && safeName != "..") {
                         "Selected model has an invalid filename."
                     }
-                    require(safeName.endsWith(".litertlm", ignoreCase = true)) {
-                        "Selected file is not a .litertlm model. GGUF files need the llama.cpp runtime."
+                    require(safeName.endsWith(".litertlm", ignoreCase = true) || safeName.endsWith(".gguf", ignoreCase = true)) {
+                        "Unsupported model file. Choose a .litertlm or .gguf file."
                     }
                     val reserveBytes = 100L * 1024L * 1024L
                     val maxCopyBytes = (StatFs(filesDir.absolutePath).availableBytes - reserveBytes).coerceAtLeast(0L)
@@ -317,7 +317,7 @@ class MainActivity : ComponentActivity() {
             val hasUsableModel = modelRegistry.models().any { it.supportedByCurrentRuntime } ||
                 selectedModel?.exists() == true
             if (!hasUsableModel) {
-                status.text = "Import a supported .litertlm model before resuming."
+                status.text = "Import a supported .litertlm or .gguf model before resuming."
             } else {
                 startArena(saved.task, saved.completedStages)
             }
@@ -358,8 +358,8 @@ class MainActivity : ComponentActivity() {
                         val selected = inventory.firstOrNull { it.id == fit.candidateId }
                             ?: error("The selected model disappeared from the local registry.")
                         val file = File(selected.path)
-                        require(file.extension.equals("litertlm", ignoreCase = true)) {
-                            "Current Android runtime supports .litertlm only; " + file.name + " cannot be loaded."
+                        require(file.extension.equals("litertlm", ignoreCase = true) || file.extension.equals("gguf", ignoreCase = true)) {
+                            "No enabled runtime can load " + file.name + "."
                         }
                         engine.load(file)
                         engine.generateIsolated(stagePrompt)
@@ -391,7 +391,7 @@ class MainActivity : ComponentActivity() {
     private fun showRoleModelManager() {
         val models = modelRegistry.models()
         if (models.isEmpty()) {
-            status.text = "Import a local model first. Current Android runtime executes .litertlm only."
+            status.text = "Import a local .litertlm or .gguf model first."
             return
         }
         val roles = ArenaModelRegistry.Role.values()
