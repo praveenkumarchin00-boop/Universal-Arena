@@ -78,6 +78,15 @@ class ArenaCoordinatorTest {
     }
 
     @Test
+    fun reportsStageStartOrder() = runBlocking {
+        val started = mutableListOf<String>()
+        ArenaCoordinator(generate = { "ok" }).run(
+            "Progress test",
+            onStageStarted = { role -> started += role },
+        )
+        assertEquals(listOf("PLANNER", "SOLVER", "RED-TEAM REVIEWER", "JUDGE", "FINAL SYNTHESIS"), started)
+    }
+    @Test
     fun resumesFromSavedStagesWithoutRepeatingThem() = runBlocking {
         val prompts = mutableListOf<String>()
         val saved = mapOf("PLANNER" to "saved-plan", "SOLVER" to "saved-candidate")
