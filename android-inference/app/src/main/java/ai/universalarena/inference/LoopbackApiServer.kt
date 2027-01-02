@@ -97,7 +97,7 @@ class LoopbackApiServer(private val engine: LocalModelEngine, private val apiTok
                         suppliedToken.toByteArray(StandardCharsets.UTF_8),
                         apiToken.toByteArray(StandardCharsets.UTF_8)
                     )
-                    onDiagnostic("Bearer authentication completed for $method $path")
+                    onDiagnostic(if (validToken) "Bearer authentication passed for $method $path" else "Bearer authentication failed for $method $path")
                     if (!validToken) {
                         respond(output, 401, "Unauthorized", JSONObject().put("error", "Missing or invalid local API token"))
                         return
@@ -109,8 +109,12 @@ class LoopbackApiServer(private val engine: LocalModelEngine, private val apiTok
                     respond(output, 400, "Bad Request", JSONObject().put("error", "Transfer-Encoding is not supported; send Content-Length."))
                     return
                 }
-                val contentLengthHeader = Regex("(?im)^content-length:\\s*([^\\r\\n]+)")
-                    .find(headers)?.groupValues?.get(1)?.trim()
+                val contentLengthMatches = Regex("(?im)^content-length:\\s*([^\\r\\n]+)").findAll(headers).toList()
+                if (contentLengthMatches.size > 1) {
+                    respond(output, 400, "Bad Request", JSONObject().put("error", "Duplicate Content-Length headers are not allowed."))
+                    return
+                }
+                val contentLengthHeader = contentLengthMatches.firstOrNull()?.groupValues?.get(1)?.trim()
                 if (method == "POST" && contentLengthHeader == null) {
                     respond(output, 411, "Length Required", JSONObject().put("error", "Content-Length is required."))
                     return
@@ -138,7 +142,6 @@ class LoopbackApiServer(private val engine: LocalModelEngine, private val apiTok
                     return
                 }
 
-                if (path != "/health") onDiagnostic("Bearer authentication passed for $method $path")
                 when {
                     method == "GET" && path == "/health" -> {
                         onDiagnostic("Health request parsed; sending HTTP 200")
