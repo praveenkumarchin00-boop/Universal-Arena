@@ -1,6 +1,7 @@
 package ai.universalarena.inference
 
 import java.io.File
+import kotlin.io.path.createTempDirectory
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -9,7 +10,7 @@ import org.junit.Test
 class ArenaModelRegistryTest {
     @Test
     fun registersMultipleModelsAndPersistsDifferentRoleAssignments() {
-        val root = createTempDir(prefix = "arena-models-")
+        val root = createTempDirectory(prefix = "arena-models-").toFile()
         try {
             val plannerFile = File(root, "planner.litertlm").apply { writeText("planner") }
             val solverFile = File(root, "solver.litertlm").apply { writeText("solver") }
@@ -29,7 +30,7 @@ class ArenaModelRegistryTest {
     }
     @Test
     fun recordsUnsupportedFormatsWithoutClaimingRuntimeSupport() {
-        val root = createTempDir(prefix = "arena-models-")
+        val root = createTempDirectory(prefix = "arena-models-").toFile()
         try {
             val model = File(root, "candidate.gguf").apply { writeText("model") }
             val registered = ArenaModelRegistry(root, File(root, "registry.json")).register(model)
@@ -40,7 +41,7 @@ class ArenaModelRegistryTest {
 
     @Test
     fun preventsAssigningModelWithoutRuntimeSupport() {
-        val root = createTempDir(prefix = "arena-models-")
+        val root = createTempDirectory(prefix = "arena-models-").toFile()
         try {
             val model = File(root, "candidate.gguf").apply { writeText("model") }
             val registry = ArenaModelRegistry(root, File(root, "registry.json"))
@@ -55,8 +56,8 @@ class ArenaModelRegistryTest {
     }
     @Test
     fun rejectsFilesOutsidePrivateStorage() {
-        val root = createTempDir(prefix = "arena-models-")
-        val outside = createTempDir(prefix = "outside-")
+        val root = createTempDirectory(prefix = "arena-models-").toFile()
+        val outside = createTempDirectory(prefix = "outside-").toFile()
         try {
             val model = File(outside, "escape.litertlm").apply { writeText("model") }
             val registry = ArenaModelRegistry(root, File(root, "registry.json"))
