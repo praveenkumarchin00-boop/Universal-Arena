@@ -1,5 +1,6 @@
 package ai.universalarena.inference
 
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withTimeout
 
 /**
@@ -9,6 +10,9 @@ import kotlinx.coroutines.withTimeout
  * so this coordinator never attempts to keep several large models in RAM.
  * A future multi-model registry can supply a different engine per role.
  */
+class ArenaStageTimeoutException(role: String, timeoutMs: Long) :
+    RuntimeException("Arena $role stage exceeded its ${timeoutMs}ms time limit.")
+
 class ArenaCoordinator(
     private val generate: suspend (String) -> String,
     private val maxStageChars: Int = 8_000,
@@ -66,7 +70,11 @@ class ArenaCoordinator(
         val boundedPrefix = prefix.take(maxPromptChars)
         val available = (maxPromptChars - boundedPrefix.length).coerceAtLeast(0)
         val prompt = boundedPrefix + input.take(available)
-        val output = withTimeout(stageTimeoutMs) { generate(prompt) }.trim()
+        val output = try {
+            withTimeout(stageTimeoutMs) { generate(prompt) }.trim()
+        } catch (timeout: TimeoutCancellationException) {
+            throw ArenaStageTimeoutException(role, stageTimeoutMs)
+        }
         check(output.isNotEmpty()) { "Arena $role stage returned an empty response." }
         return output.take(maxStageChars)
     }
