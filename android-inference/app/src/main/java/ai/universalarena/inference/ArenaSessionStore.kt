@@ -2,6 +2,9 @@ package ai.universalarena.inference
 
 import android.content.Context
 import java.io.File
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import org.json.JSONObject
 
 /** Atomic app-private checkpoint store for the most recent Arena run. */
@@ -59,8 +62,11 @@ class ArenaSessionStore(private val directory: File) {
             .put("completed", session.completed)
             .put("updatedAt", session.updatedAt)
         temporary.writeText(json.toString())
-        if (file.exists()) check(file.delete()) { "Could not replace previous Arena checkpoint." }
-        check(temporary.renameTo(file)) { "Could not commit Arena checkpoint." }
+        try {
+            Files.move(temporary.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+        } catch (_: AtomicMoveNotSupportedException) {
+            Files.move(temporary.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        }
     }
 
     companion object {
